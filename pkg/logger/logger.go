@@ -38,6 +38,12 @@ func parseLevel(level string) zerolog.Level {
 		return zerolog.WarnLevel
 	case "error":
 		return zerolog.ErrorLevel
+	case "fatal":
+		return zerolog.FatalLevel
+	case "panic":
+		return zerolog.PanicLevel
+	case "trace":
+		return zerolog.TraceLevel
 	default:
 		return zerolog.InfoLevel
 	}
@@ -106,7 +112,10 @@ func (f Field) Apply(event *zerolog.Event) *zerolog.Event {
 	case bool:
 		return event.Bool(f.key, v)
 	case error:
-		return event.Err(v)
+		if f.key == "error" || f.key == "" {
+			return event.Err(v)
+		}
+		return event.AnErr(f.key, v)
 	default:
 		return event.Interface(f.key, v)
 	}

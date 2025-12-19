@@ -29,11 +29,13 @@ func NewSQLiteStorage(dbPath string) (*SQLiteStorage, error) {
 	}
 
 	if err := db.Ping(); err != nil {
+		db.Close()
 		return nil, fmt.Errorf("connecting: %w", err)
 	}
 
 	s := &SQLiteStorage{db: db}
 	if err := s.createTables(); err != nil {
+		db.Close()
 		return nil, fmt.Errorf("creating tables: %w", err)
 	}
 
@@ -134,8 +136,6 @@ func (s *SQLiteStorage) GetPendingProfiles(limit int) ([]*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
 	var profiles []*Profile
 	for rows.Next() {
 		p := &Profile{}
@@ -143,6 +143,9 @@ func (s *SQLiteStorage) GetPendingProfiles(limit int) ([]*Profile, error) {
 			return nil, err
 		}
 		profiles = append(profiles, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return profiles, nil
 }
@@ -175,14 +178,7 @@ func (s *SQLiteStorage) GetWeeklyConnectionCount() (int, error) {
 
 // SaveMessage saves a message.
 func (s *SQLiteStorage) SaveMessage(m *Message) error {
-	result, err := s.db.Exec("INSERT INTO messages (profile_id, content, is_inbound, sent_at, created_at) VALUES (?, ?, ?, ?, ?)",
-		m.ProfileID, m.Content, m.IsInbound, m.SentAt, time.Now())
-	if err != nil {
-		return err
-	}
-	id, _ := result.LastInsertId()
-	m.ID = id
-	return nil
+	return s.SaveMessage(m)
 }
 
 // GetTodayMessageCount returns messages sent today.
@@ -213,14 +209,7 @@ func (s *SQLiteStorage) GetProfiles(limit int) ([]Profile, error) {
 
 // CreateConnectionRequest creates a connection request.
 func (s *SQLiteStorage) CreateConnectionRequest(r *ConnectionRequest) error {
-	result, err := s.db.Exec("INSERT INTO connection_requests (profile_id, status, has_note, note_content, sent_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-		r.ProfileID, r.Status, r.HasNote, r.NoteContent, r.SentAt, time.Now())
-	if err != nil {
-		return err
-	}
-	id, _ := result.LastInsertId()
-	r.ID = id
-	return nil
+	return s.SaveConnectionRequest(r)
 }
 
 // GetConnectionRequest gets a connection request by profile ID.
@@ -272,7 +261,7 @@ func (s *SQLiteStorage) CreateMessage(m *Message) error {
 }
 
 // GetMessagesByProfile returns messages for a profile.
-func (s *SQLiteStorage) GetMessagesByProfile(profileID string) ([]Message, error) {
+func (s *SQLiteStorage) GetMessagesByProfile(profileID int64) ([]Message, error) {
 	rows, err := s.db.Query("SELECT id, profile_id, content, is_inbound, sent_at FROM messages WHERE profile_id=? ORDER BY sent_at", profileID)
 	if err != nil {
 		return nil, err

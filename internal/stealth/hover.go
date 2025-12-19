@@ -19,8 +19,10 @@ func Hover(ctx context.Context, page *rod.Page, el *rod.Element, mouse *MouseSim
 	}
 
 	// Get center of element
-	x := box.Quads[0][0]
-	y := box.Quads[0][1]
+	// Get center of element
+	quad := box.Quads[0]
+	x := (quad[0] + quad[2] + quad[4] + quad[6]) / 4
+	y := (quad[1] + quad[3] + quad[5] + quad[7]) / 4
 
 	// Move to element
 	if err := mouse.MoveTo(ctx, page, x, y); err != nil {

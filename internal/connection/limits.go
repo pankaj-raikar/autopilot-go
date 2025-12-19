@@ -28,25 +28,20 @@ func NewRateLimiter(hourly, daily int) *RateLimiter {
 	}
 }
 
-// CanSend checks if a request can be sent.
-func (r *RateLimiter) CanSend() bool {
+// TryAcquire attempts to acquire a rate limit token.
+// Returns true if successful, false if limit reached.
+func (r *RateLimiter) TryAcquire() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	r.maybeReset()
 
-	return r.hourlyCount < r.hourlyLimit && r.dailyCount < r.dailyLimit
-}
-
-// RecordSend records a sent request.
-func (r *RateLimiter) RecordSend() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	r.maybeReset()
-
-	r.hourlyCount++
-	r.dailyCount++
+	if r.hourlyCount < r.hourlyLimit && r.dailyCount < r.dailyLimit {
+		r.hourlyCount++
+		r.dailyCount++
+		return true
+	}
+	return false
 }
 
 // maybeReset resets counters if time has elapsed.
@@ -71,9 +66,19 @@ func (r *RateLimiter) GetLimits() LimitStatus {
 
 	r.maybeReset()
 
+	// Clamp remaining values to zero to handle edge cases where counts exceed limits
+	hourlyRemaining := r.hourlyLimit - r.hourlyCount
+	if hourlyRemaining < 0 {
+		hourlyRemaining = 0
+	}
+	dailyRemaining := r.dailyLimit - r.dailyCount
+	if dailyRemaining < 0 {
+		dailyRemaining = 0
+	}
+
 	return LimitStatus{
-		HourlyRemaining: r.hourlyLimit - r.hourlyCount,
-		DailyRemaining:  r.dailyLimit - r.dailyCount,
+		HourlyRemaining: hourlyRemaining,
+		DailyRemaining:  dailyRemaining,
 		HourlyReset:     r.hourlyReset,
 		DailyReset:      r.dailyReset,
 	}
@@ -92,6 +97,7 @@ func (r *RateLimiter) WaitForReset() time.Duration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	r.maybeReset()
 	now := time.Now()
 
 	if r.hourlyCount >= r.hourlyLimit {
@@ -110,8 +116,20 @@ func (r *RateLimiter) SetLimits(hourly, daily int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if hourly <= 0 || daily <= 0 {
+		panic("limits must be positive")
+	}
+
 	r.hourlyLimit = hourly
 	r.dailyLimit = daily
+
+	// Optional: Reset counts if they exceed new limits
+	if r.hourlyCount > hourly {
+		r.hourlyCount = hourly
+	}
+	if r.dailyCount > daily {
+		r.dailyCount = daily
+	}
 }
 
 // Reset resets all counters.

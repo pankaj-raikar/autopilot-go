@@ -18,6 +18,12 @@ type TypingSimulator struct {
 
 // NewTypingSimulator creates a new typing simulator.
 func NewTypingSimulator(cfg *config.StealthConfig) *TypingSimulator {
+	if cfg == nil {
+		panic("cfg cannot be nil")
+	}
+	if cfg.TypingSpeedMax <= cfg.TypingSpeedMin {
+		panic("TypingSpeedMax must be greater than TypingSpeedMin")
+	}
 	return &TypingSimulator{config: cfg}
 }
 
@@ -36,17 +42,29 @@ func (t *TypingSimulator) Type(ctx context.Context, page *rod.Page, text string)
 		if rand.Float64() < t.config.TypoProbability {
 			// Type wrong character
 			wrongChar := t.getAdjacentKey(char)
-			keyboard.MustType(input.Key(wrongChar))
-			time.Sleep(t.getKeystrokeDelay())
+			if err := keyboard.Type(input.Key(wrongChar)); err != nil {
+				return err
+			}
+			if err := t.sleep(ctx, t.getKeystrokeDelay()); err != nil {
+				return err
+			}
 
 			// Backspace
-			keyboard.MustType(input.Backspace)
-			time.Sleep(t.getKeystrokeDelay())
+			if err := keyboard.Type(input.Backspace); err != nil {
+				return err
+			}
+			if err := t.sleep(ctx, t.getKeystrokeDelay()); err != nil {
+				return err
+			}
 		}
 
 		// Type correct character
-		keyboard.MustType(input.Key(char))
-		time.Sleep(t.getKeystrokeDelay())
+		if err := keyboard.Type(input.Key(char)); err != nil {
+			return err
+		}
+		if err := t.sleep(ctx, t.getKeystrokeDelay()); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -56,6 +74,9 @@ func (t *TypingSimulator) Type(ctx context.Context, page *rod.Page, text string)
 func (t *TypingSimulator) getKeystrokeDelay() time.Duration {
 	min := t.config.TypingSpeedMin
 	max := t.config.TypingSpeedMax
+	if max <= min {
+		return time.Duration(min) * time.Millisecond
+	}
 	delay := min + rand.Intn(max-min)
 	return time.Duration(delay) * time.Millisecond
 }
@@ -95,4 +116,14 @@ func (t *TypingSimulator) getAdjacentKey(char rune) rune {
 		return adjacent[rand.Intn(len(adjacent))]
 	}
 	return char
+}
+
+// sleep sleeps for the given duration or until context is cancelled.
+func (t *TypingSimulator) sleep(ctx context.Context, d time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
 }

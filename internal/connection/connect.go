@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/go-rod/rod"
+	"github.com/go-rod/rod/lib/input"
 	"github.com/pankajraikar/autopilot/internal/stealth"
 	"github.com/pankajraikar/autopilot/internal/storage"
 )
@@ -34,7 +35,7 @@ func (c *Connector) SendConnectionRequest(page *rod.Page, profile storage.Profil
 	ctx := context.Background()
 
 	// Check rate limits
-	if !c.limiter.CanSend() {
+	if !c.limiter.TryAcquire() {
 		return fmt.Errorf("rate limit exceeded")
 	}
 
@@ -49,7 +50,7 @@ func (c *Connector) SendConnectionRequest(page *rod.Page, profile storage.Profil
 
 	// Wait for page load
 	time.Sleep(3 * time.Second)
-	c.engine.SimulateScroll(page)
+	c.engine.SimulateScroll(ctx, page)
 
 	// Find connect button
 	connectBtn, err := c.findConnectButton(page)
@@ -58,7 +59,7 @@ func (c *Connector) SendConnectionRequest(page *rod.Page, profile storage.Profil
 	}
 
 	// Click connect button
-	c.engine.SimpleRandomDelay(500, 1000)
+	c.engine.SimpleRandomDelay(ctx, 500, 1000)
 	if err := connectBtn.Click("left", 1); err != nil {
 		return fmt.Errorf("failed to click connect button: %w", err)
 	}
@@ -79,14 +80,17 @@ func (c *Connector) SendConnectionRequest(page *rod.Page, profile storage.Profil
 		return fmt.Errorf("failed to send request: %w", err)
 	}
 
-	// Record the request
-	c.limiter.RecordSend()
+	// Record the request (no-op since TryAcquire already records it)
+	// c.limiter.RecordSend()
 
 	profileID := profile.ProfileID
 	if profileID == "" {
 		profileID = profile.LinkedInID
 	}
 
+	if profileID == "" {
+		return fmt.Errorf("profile has no valid identifier")
+	}
 	request := storage.ConnectionRequest{
 		ProfileID:   profileID,
 		Status:      "pending",
@@ -128,10 +132,12 @@ func (c *Connector) findConnectButton(page *rod.Page) (*rod.Element, error) {
 		if err := moreBtn.Click("left", 1); err == nil {
 			time.Sleep(500 * time.Millisecond)
 			// Look for Connect in dropdown
-			connectItem, err := page.Element("div[aria-label*='Connect']")
+			connectItem, err := page.Timeout(2 * time.Second).Element("div[aria-label*='Connect']")
 			if err == nil {
 				return connectItem, nil
 			}
+			// Close dropdown by pressing Escape if Connect not found
+			page.Keyboard.Press(input.Escape)
 		}
 	}
 
@@ -158,8 +164,13 @@ func (c *Connector) addNote(ctx context.Context, page *rod.Page, note string) er
 		return fmt.Errorf("note textarea not found: %w", err)
 	}
 
+	// Focus the textarea
+	if err := textarea.Click("left", 1); err != nil {
+		return fmt.Errorf("failed to focus textarea: %w", err)
+	}
+
 	// Type note with human-like behavior
-	c.engine.SimpleRandomDelay(300, 600)
+	c.engine.SimpleRandomDelay(ctx, 300, 600)
 	if err := c.engine.TypeText(ctx, page, note); err != nil {
 		// Fallback to direct input
 		if err := textarea.Input(note); err != nil {
@@ -179,7 +190,8 @@ func (c *Connector) clickSendButton(page *rod.Page) error {
 	for _, sel := range selectors {
 		btn, err := page.Timeout(2 * time.Second).Element(sel)
 		if err == nil {
-			c.engine.SimpleRandomDelay(500, 1000)
+			ctx := context.Background()
+			c.engine.SimpleRandomDelay(ctx, 500, 1000)
 			return btn.Click("left", 1)
 		}
 	}

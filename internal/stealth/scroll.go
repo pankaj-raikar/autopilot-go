@@ -22,7 +22,15 @@ func NewScrollSimulator(cfg *config.StealthConfig) *ScrollSimulator {
 
 // Scroll scrolls the page by the given amount.
 func (s *ScrollSimulator) Scroll(ctx context.Context, page *rod.Page, amount float64) error {
-	steps := int(amount / 50)
+	// Use configured scroll speed or default
+	scrollSpeed := 1.5
+	if s.config != nil && s.config.ScrollSpeed > 0 {
+		scrollSpeed = s.config.ScrollSpeed
+	}
+
+	// Base step size adjusted by scroll speed
+	baseStepSize := 50.0 / scrollSpeed
+	steps := int(amount / baseStepSize)
 	if steps < 0 {
 		steps = -steps
 	}
@@ -35,6 +43,16 @@ func (s *ScrollSimulator) Scroll(ctx context.Context, page *rod.Page, amount flo
 		direction = -1.0
 	}
 
+	// Delay ranges adjusted by scroll speed (lower speed = longer delays)
+	minDelayMs := 30 + int(20*(2.0-scrollSpeed))
+	maxDelayMs := 80 + int(30*(2.0-scrollSpeed))
+	if minDelayMs < 10 {
+		minDelayMs = 10
+	}
+	if maxDelayMs < minDelayMs {
+		maxDelayMs = minDelayMs + 20
+	}
+
 	for i := 0; i < steps; i++ {
 		select {
 		case <-ctx.Done():
@@ -42,12 +60,13 @@ func (s *ScrollSimulator) Scroll(ctx context.Context, page *rod.Page, amount flo
 		default:
 		}
 
-		// Variable scroll amount per step
-		stepAmount := (50 + float64(rand.Intn(30))) * direction
+		// Variable scroll amount per step with jitter
+		jitter := float64(rand.Intn(30)-15) / 10.0 // -1.5 to +1.5 jitter
+		stepAmount := (baseStepSize + jitter) * direction
 		page.Mouse.MustScroll(0, stepAmount)
 
 		// Variable delay between scroll steps
-		delay := time.Duration(30+rand.Intn(50)) * time.Millisecond
+		delay := time.Duration(minDelayMs+rand.Intn(maxDelayMs-minDelayMs)) * time.Millisecond
 		time.Sleep(delay)
 	}
 

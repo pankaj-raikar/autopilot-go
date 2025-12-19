@@ -24,14 +24,15 @@ type BrowserConfig struct {
 
 // TimingConfig holds timing settings.
 type TimingConfig struct {
-	CheckpointTimeout time.Duration `mapstructure:"checkpoint_timeout"`
+	CheckpointTimeout int `mapstructure:"checkpoint_timeout"` // in seconds
 }
 
 // LinkedInConfig holds LinkedIn-specific settings.
 type LinkedInConfig struct {
-	Email    string `mapstructure:"email"`
-	Password string `mapstructure:"password"`
-	Headless bool   `mapstructure:"headless"`
+	Email    string `mapstructure:"email"`    // WARNING: Sensitive data - never log this value
+	Password string `mapstructure:"password"` // WARNING: Sensitive data - never log this value
+
+	Headless bool `mapstructure:"headless"`
 }
 
 // StealthConfig holds anti-detection settings.
@@ -122,7 +123,7 @@ func Defaults() *Config {
 			Format: "json",
 		},
 		Timing: TimingConfig{
-			CheckpointTimeout: 5 * time.Minute,
+			CheckpointTimeout: 300, // 5 minutes in seconds
 		},
 	}
 }
@@ -135,6 +136,11 @@ func (c *StealthConfig) GetMinDelay() time.Duration {
 // GetMaxDelay returns maximum delay as duration.
 func (c *StealthConfig) GetMaxDelay() time.Duration {
 	return time.Duration(c.MaxDelay) * time.Millisecond
+}
+
+// GetCheckpointTimeout returns checkpoint timeout as duration.
+func (c *TimingConfig) GetCheckpointTimeout() time.Duration {
+	return time.Duration(c.CheckpointTimeout) * time.Second
 }
 
 // LoadConfig loads configuration from a file path.

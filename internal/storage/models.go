@@ -38,7 +38,7 @@ const (
 type ConnectionRequest struct {
 	ID          int64
 	ProfileID   string
-	Status      string
+	Status      ConnectionRequestStatus
 	HasNote     bool
 	Note        string
 	NoteContent string

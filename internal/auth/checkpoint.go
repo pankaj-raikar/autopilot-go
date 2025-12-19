@@ -3,6 +3,7 @@ package auth
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/go-rod/rod"
@@ -29,34 +30,38 @@ const (
 )
 
 // DetectCheckpoint checks for security checkpoints on the page.
-func (c *CheckpointDetector) DetectCheckpoint(page *rod.Page) CheckpointType {
-	url := page.MustInfo().URL
+func (c *CheckpointDetector) DetectCheckpoint(page *rod.Page) (CheckpointType, error) {
+	info, err := page.Info()
+	if err != nil {
+		return CheckpointNone, fmt.Errorf("failed to get page info: %w", err)
+	}
+	url := info.URL
 
 	// Check URL patterns
 	if containsAny(url, []string{"checkpoint", "challenge"}) {
-		return c.identifyCheckpointType(page)
+		return c.identifyCheckpointType(page), nil
 	}
 
 	// Check for captcha elements
 	if c.hasCaptcha(page) {
-		return CheckpointCaptcha
+		return CheckpointCaptcha, nil
 	}
 
 	// Check for verification elements
 	if c.hasPhoneVerification(page) {
-		return CheckpointPhone
+		return CheckpointPhone, nil
 	}
 
 	if c.hasEmailVerification(page) {
-		return CheckpointEmail
+		return CheckpointEmail, nil
 	}
 
 	// Check for blocked message
 	if c.isBlocked(page) {
-		return CheckpointBlocked
+		return CheckpointBlocked, nil
 	}
 
-	return CheckpointNone
+	return CheckpointNone, nil
 }
 
 // identifyCheckpointType identifies the specific checkpoint type.
@@ -126,7 +131,11 @@ func (c *CheckpointDetector) hasAnyElement(page *rod.Page, selectors []string) b
 func (c *CheckpointDetector) WaitForManualResolution(page *rod.Page, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		if c.DetectCheckpoint(page) == CheckpointNone {
+		cpType, err := c.DetectCheckpoint(page)
+		if err != nil {
+			return fmt.Errorf("failed to detect checkpoint: %w", err)
+		}
+		if cpType == CheckpointNone {
 			return nil
 		}
 		time.Sleep(2 * time.Second)
@@ -137,12 +146,8 @@ func (c *CheckpointDetector) WaitForManualResolution(page *rod.Page, timeout tim
 // containsAny checks if s contains any of the substrings.
 func containsAny(s string, substrings []string) bool {
 	for _, sub := range substrings {
-		if len(s) >= len(sub) {
-			for i := 0; i <= len(s)-len(sub); i++ {
-				if s[i:i+len(sub)] == sub {
-					return true
-				}
-			}
+		if strings.Contains(s, sub) {
+			return true
 		}
 	}
 	return false

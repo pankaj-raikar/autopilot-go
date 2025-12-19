@@ -2,8 +2,12 @@
 package search
 
 import (
+	"context"
 	"fmt"
 	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-rod/rod"
@@ -39,17 +43,21 @@ func (s *Searcher) Search(page *rod.Page, params SearchParams) error {
 	searchURL := s.buildSearchURL(params)
 
 	// Navigate with human-like delay
-	s.engine.SimpleRandomDelay(1000, 2000)
+	ctx := context.Background()
+	s.engine.SimpleRandomDelay(ctx, 1000, 2000)
 
 	if err := page.Navigate(searchURL); err != nil {
 		return fmt.Errorf("failed to navigate to search: %w", err)
 	}
 
-	// Wait for results to load
-	time.Sleep(3 * time.Second)
+	// Wait for results container to load (with 10-second timeout)
+	if _, err := page.Timeout(10 * time.Second).Element(".search-results-container"); err != nil {
+		return fmt.Errorf("search results failed to load: %w", err)
+	}
 
 	// Scroll to load more results
-	s.engine.SimulateScroll(page)
+	ctx = context.Background()
+	s.engine.SimulateScroll(ctx, page)
 
 	return nil
 }
@@ -74,6 +82,12 @@ func (s *Searcher) buildSearchURL(params SearchParams) string {
 	if params.Company != "" {
 		query.Set("company", params.Company)
 	}
+	if params.School != "" {
+		query.Set("schoolFilter", params.School)
+	}
+	if params.Connections != "" {
+		query.Set("connectionOf", params.Connections)
+	}
 
 	query.Set("origin", "GLOBAL_SEARCH_HEADER")
 
@@ -94,11 +108,17 @@ func (s *Searcher) GetResultCount(page *rod.Page) (int, error) {
 	}
 
 	// Parse count from text (e.g., "About 1,234 results")
-	count := 0
-	for _, ch := range text {
-		if ch >= '0' && ch <= '9' {
-			count = count*10 + int(ch-'0')
-		}
+	re := regexp.MustCompile(`[\d,]+`)
+	match := re.FindString(text)
+	if match == "" {
+		return 0, fmt.Errorf("no numeric count found in text: %s", text)
+	}
+
+	// Remove commas and parse
+	numStr := strings.ReplaceAll(match, ",", "")
+	count, err := strconv.Atoi(numStr)
+	if err != nil {
+		return 0, fmt.Errorf("failed to parse count: %w", err)
 	}
 
 	return count, nil

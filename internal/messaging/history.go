@@ -2,6 +2,7 @@
 package messaging
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/pankajraikar/autopilot/internal/storage"
@@ -14,6 +15,9 @@ type History struct {
 
 // NewHistory creates a new history tracker.
 func NewHistory(store *storage.SQLiteStorage) *History {
+	if store == nil {
+		return nil
+	}
 	return &History{
 		storage: store,
 	}
@@ -25,7 +29,7 @@ func (h *History) GetRecentMessages(limit int) ([]storage.Message, error) {
 }
 
 // GetMessagesByProfile returns all messages for a profile.
-func (h *History) GetMessagesByProfile(profileID string) ([]storage.Message, error) {
+func (h *History) GetMessagesByProfile(profileID int64) ([]storage.Message, error) {
 	return h.storage.GetMessagesByProfile(profileID)
 }
 
@@ -34,14 +38,16 @@ func (h *History) GetStats() (MessageStats, error) {
 	stats := MessageStats{}
 
 	outbound, err := h.storage.GetMessagesByDirection("outbound")
-	if err == nil {
-		stats.Sent = len(outbound)
+	if err != nil {
+		return MessageStats{}, fmt.Errorf("failed to get outbound messages: %w", err)
 	}
+	stats.Sent = len(outbound)
 
 	inbound, err := h.storage.GetMessagesByDirection("inbound")
-	if err == nil {
-		stats.Received = len(inbound)
+	if err != nil {
+		return MessageStats{}, fmt.Errorf("failed to get inbound messages: %w", err)
 	}
+	stats.Received = len(inbound)
 
 	stats.Total = stats.Sent + stats.Received
 
@@ -68,15 +74,20 @@ func (h *History) GetDailyStats(date time.Time) (MessageStats, error) {
 }
 
 // HasRecentConversation checks if there's recent conversation with a profile.
-func (h *History) HasRecentConversation(profileID string, within time.Duration) bool {
+func (h *History) HasRecentConversation(profileID int64, within time.Duration) bool {
 	messages, err := h.storage.GetMessagesByProfile(profileID)
 	if err != nil || len(messages) == 0 {
 		return false
 	}
 
-	// Check last message time
-	lastMessage := messages[len(messages)-1]
-	return time.Since(lastMessage.SentAt) < within
+	// Find most recent message
+	mostRecent := messages[0]
+	for _, msg := range messages[1:] {
+		if msg.SentAt.After(mostRecent.SentAt) {
+			mostRecent = msg
+		}
+	}
+	return time.Since(mostRecent.SentAt) < within
 }
 
 // GetUnansweredMessages returns outbound messages without response.

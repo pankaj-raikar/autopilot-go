@@ -27,7 +27,7 @@ func NewEngine(cfg *config.StealthConfig, log *logger.Logger) *Engine {
 	return &Engine{
 		config:   cfg,
 		log:      log,
-		mouse:    NewMouseSimulator(cfg),
+		mouse:    NewMouseSimulator(cfg, 0, 0),
 		typing:   NewTypingSimulator(cfg),
 		timing:   NewTimingSimulator(cfg),
 		scroll:   NewScrollSimulator(cfg),
@@ -59,7 +59,13 @@ func (e *Engine) ApplyFingerprint(ctx context.Context, page *rod.Page) error {
 			});
 			
 			Object.defineProperty(navigator, 'plugins', {
-				get: function() { return [1, 2, 3, 4, 5]; }
+				get: function() {
+					return {
+						0: { name: 'Chrome PDF Plugin', filename: 'internal-pdf-viewer', description: 'Portable Document Format' },
+						1: { name: 'Chrome PDF Viewer', filename: 'mhjfbmdgcfjbbpaeojofohoefgiehjai', description: '' },
+						length: 2
+					};
+				}
 			});
 			
 			Object.defineProperty(navigator, 'languages', {
@@ -74,6 +80,12 @@ func (e *Engine) ApplyFingerprint(ctx context.Context, page *rod.Page) error {
 // MoveMouse moves mouse with Bézier curve.
 func (e *Engine) MoveMouse(ctx context.Context, page *rod.Page, x, y float64) error {
 	return e.mouse.MoveTo(ctx, page, x, y)
+}
+
+// InitializeMousePosition initializes the mouse position from the current cursor location.
+// This should be called once after a page is loaded to avoid unnatural first movements.
+func (e *Engine) InitializeMousePosition(ctx context.Context, page *rod.Page) error {
+	return e.mouse.InitializePosition(ctx, page)
 }
 
 // TypeText types text with realistic delays.
@@ -119,6 +131,7 @@ func (e *Engine) HoverElement(ctx context.Context, page *rod.Page, el *rod.Eleme
 		return err
 	}
 	if len(box.Quads) == 0 {
+		e.log.Warn("element has no quads, skipping hover")
 		return nil
 	}
 	x := box.Quads[0][0]
@@ -131,7 +144,9 @@ func (e *Engine) ClickElement(ctx context.Context, page *rod.Page, el *rod.Eleme
 	if err := e.HoverElement(ctx, page, el); err != nil {
 		return err
 	}
-	e.ThinkDelay(ctx)
+	if err := e.ThinkDelay(ctx); err != nil {
+		return err
+	}
 	return el.Click("left", 1)
 }
 
@@ -141,17 +156,23 @@ func (e *Engine) IsWithinBusinessHours() bool {
 }
 
 // SimulateScroll scrolls the page with human-like behavior.
-func (e *Engine) SimulateScroll(page *rod.Page) {
-	ctx := context.Background()
-	e.scroll.Scroll(ctx, page, 300)
-	e.timing.RandomDelay(ctx)
-	e.scroll.Scroll(ctx, page, 200)
+func (e *Engine) SimulateScroll(ctx context.Context, page *rod.Page) error {
+	if err := e.scroll.Scroll(ctx, page, 300); err != nil {
+		return err
+	}
+	if err := e.timing.RandomDelay(ctx); err != nil {
+		return err
+	}
+	return e.scroll.Scroll(ctx, page, 200)
 }
 
 // SimpleRandomDelay applies a random delay in the given range.
-func (e *Engine) SimpleRandomDelay(minMs, maxMs int) {
+func (e *Engine) SimpleRandomDelay(ctx context.Context, minMs, maxMs int) error {
+	if maxMs <= minMs {
+		maxMs = minMs + 1
+	}
 	delay := time.Duration(minMs+rand.Intn(maxMs-minMs)) * time.Millisecond
-	time.Sleep(delay)
+	return sleep(ctx, delay)
 }
 
 func sleep(ctx context.Context, d time.Duration) error {

@@ -24,15 +24,17 @@ func NewLoginManager(engine *stealth.Engine) *LoginManager {
 
 // Login performs LinkedIn login with credentials.
 func (l *LoginManager) Login(page *rod.Page, email, password string) error {
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 
 	// Navigate to LinkedIn login
 	if err := page.Navigate("https://www.linkedin.com/login"); err != nil {
 		return fmt.Errorf("failed to navigate to login: %w", err)
 	}
 
-	// Wait for page to load
-	time.Sleep(2 * time.Second)
+	if err := page.WaitLoad(); err != nil {
+		return fmt.Errorf("failed to wait for page load: %w", err)
+	}
 
 	// Find and fill email field
 	emailField, err := page.Element("#username")
@@ -44,7 +46,7 @@ func (l *LoginManager) Login(page *rod.Page, email, password string) error {
 	if err := emailField.Click("left", 1); err != nil {
 		return fmt.Errorf("failed to click email field: %w", err)
 	}
-	l.engine.SimpleRandomDelay(500, 1000)
+	l.engine.SimpleRandomDelay(ctx, 500, 1000)
 
 	if err := l.engine.TypeText(ctx, page, email); err != nil {
 		return fmt.Errorf("failed to type email: %w", err)
@@ -59,14 +61,14 @@ func (l *LoginManager) Login(page *rod.Page, email, password string) error {
 	if err := passwordField.Click("left", 1); err != nil {
 		return fmt.Errorf("failed to click password field: %w", err)
 	}
-	l.engine.SimpleRandomDelay(500, 1000)
+	l.engine.SimpleRandomDelay(ctx, 500, 1000)
 
 	if err := l.engine.TypeText(ctx, page, password); err != nil {
 		return fmt.Errorf("failed to type password: %w", err)
 	}
 
 	// Click login button
-	l.engine.SimpleRandomDelay(1000, 2000)
+	l.engine.SimpleRandomDelay(ctx, 1000, 2000)
 	loginBtn, err := page.Element("button[type='submit']")
 	if err != nil {
 		return fmt.Errorf("failed to find login button: %w", err)
@@ -76,8 +78,12 @@ func (l *LoginManager) Login(page *rod.Page, email, password string) error {
 		return fmt.Errorf("failed to click login button: %w", err)
 	}
 
-	// Wait for navigation
-	time.Sleep(5 * time.Second)
+	// Wait for navigation and verify login
+	time.Sleep(3 * time.Second)
+
+	if !l.IsLoggedIn(page) {
+		return fmt.Errorf("login verification failed: not logged in after submission")
+	}
 
 	return nil
 }
@@ -85,7 +91,11 @@ func (l *LoginManager) Login(page *rod.Page, email, password string) error {
 // IsLoggedIn checks if user is currently logged in.
 func (l *LoginManager) IsLoggedIn(page *rod.Page) bool {
 	// Check if we're on LinkedIn domain first
-	url := page.MustInfo().URL
+	info, err := page.Info()
+	if err != nil {
+		return false
+	}
+	url := info.URL
 	if url == "" || url == "about:blank" {
 		return false
 	}

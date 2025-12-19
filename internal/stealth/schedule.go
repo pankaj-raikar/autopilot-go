@@ -2,11 +2,13 @@
 package stealth
 
 import (
+	"sync"
 	"time"
 )
 
 // ScheduleManager manages business hours and breaks.
 type ScheduleManager struct {
+	mu         sync.RWMutex
 	startHour  int
 	endHour    int
 	lastBreak  time.Time
@@ -39,11 +41,15 @@ func (s *ScheduleManager) IsWithinBusinessHours() bool {
 
 // ShouldTakeBreak checks if it's time for a break.
 func (s *ScheduleManager) ShouldTakeBreak() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return time.Since(s.lastBreak) >= s.breakEvery
 }
 
 // TakeBreak records that a break was taken.
 func (s *ScheduleManager) TakeBreak() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.lastBreak = time.Now()
 }
 

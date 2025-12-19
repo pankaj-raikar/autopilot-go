@@ -10,6 +10,10 @@ import (
 	"github.com/pankajraikar/autopilot/config"
 )
 
+func init() {
+	rand.Seed(time.Now().UnixNano())
+}
+
 // TimingSimulator provides human-like timing delays.
 type TimingSimulator struct {
 	config *config.StealthConfig
@@ -17,6 +21,9 @@ type TimingSimulator struct {
 
 // NewTimingSimulator creates a new timing simulator.
 func NewTimingSimulator(cfg *config.StealthConfig) *TimingSimulator {
+	if cfg == nil {
+		panic("stealth: config cannot be nil")
+	}
 	return &TimingSimulator{config: cfg}
 }
 
@@ -24,6 +31,9 @@ func NewTimingSimulator(cfg *config.StealthConfig) *TimingSimulator {
 func (t *TimingSimulator) RandomDelay(ctx context.Context) error {
 	min := t.config.MinDelay
 	max := t.config.MaxDelay
+	if max <= min {
+		return t.sleep(ctx, time.Duration(min)*time.Millisecond)
+	}
 	delay := time.Duration(min+rand.Intn(max-min)) * time.Millisecond
 	return t.sleep(ctx, delay)
 }
@@ -50,6 +60,9 @@ func (t *TimingSimulator) PageLoadDelay(ctx context.Context) error {
 func (t *TimingSimulator) gaussianDelay(mean, stdDev float64) time.Duration {
 	// Box-Muller transform for Gaussian distribution
 	u1 := rand.Float64()
+	for u1 == 0 {
+		u1 = rand.Float64()
+	}
 	u2 := rand.Float64()
 	z := math.Sqrt(-2*math.Log(u1)) * math.Cos(2*math.Pi*u2)
 

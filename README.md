@@ -47,16 +47,33 @@ cp config.yaml.example config.yaml
 2. Set your LinkedIn credentials as environment variables:
 
 ```bash
-export LINKEDIN_EMAIL="your-email@example.com"
-export LINKEDIN_PASSWORD="your-password"
+export LINKEDIN_EMAIL="<your-linkedin-email>"
+export LINKEDIN_PASSWORD="<your-linkedin-password>"
 ```
 
 Or add them to a `.env` file:
 
 ```
-LINKEDIN_EMAIL=your-email@example.com
-LINKEDIN_PASSWORD=your-password
+LINKEDIN_EMAIL=<your-linkedin-email>
+LINKEDIN_PASSWORD=<your-linkedin-password>
 ```
+
+⚠️ **IMPORTANT - Protect Your Credentials**:
+
+- **NEVER commit real credentials** to version control (Git, GitHub, etc.)
+- Add `.env` to your `.gitignore` immediately:
+  ```bash
+  echo ".env" >> .gitignore
+  git rm --cached .env  # Remove if already committed
+  ```
+- Use environment variables from your shell, secrets manager, or CI/CD platform instead
+- Create a `.env.example` file with placeholder values for documentation:
+  ```
+  LINKEDIN_EMAIL=<your-linkedin-email>
+  LINKEDIN_PASSWORD=<your-linkedin-password>
+  ```
+- Keep `.env.example` in version control to show the required format
+- Use a secrets manager (e.g., 1Password, LastPass, HashiCorp Vault) for production environments
 
 ## Usage
 
@@ -126,33 +143,60 @@ autopilot/
 
 Simulates natural mouse movement using cubic Bézier curves with random control points.
 
-### 2. Realistic Typing
+### 2. Natural Hover Patterns
+
+Hovering over elements before interaction is a key indicator of human behavior. This technique simulates realistic hover patterns with varying durations and positions.
+
+**Why it reduces detection**:
+
+- Real users hover before clicking; automations typically don't
+- Varied hover durations and offsets create unpredictable patterns
+- Non-linear paths and gradual approaches mimic human indecision
+
+**Implementation details**:
+
+- Randomized hover offsets around element center: ±10–50px
+- Variable hover durations: 200–1000ms
+- Easing functions for smooth approach paths (ease-in-out patterns)
+- Random micro-movements while hovering to simulate fidgeting
+- Edge-case handling: skip hover if element is too small or off-screen
+
+**Typical parameter values**:
+
+```yaml
+HoverOffsetRange: 25 # Max pixel offset from element center
+HoverDurationMin: 200 # Minimum hover time (ms)
+HoverDurationMax: 1000 # Maximum hover time (ms)
+FidgetProbability: 0.3 # 30% chance of micro-movements during hover
+```
+
+### 3. Realistic Typing
 
 - Variable typing speed (80-150ms per character)
 - Occasional typos with backspace correction
 - Human-like key press patterns
 
-### 3. Gaussian Timing
+### 4. Gaussian Timing
 
 Delays follow a Gaussian distribution for more natural timing patterns.
 
-### 4. Human-like Scrolling
+### 5. Human-like Scrolling
 
 - Variable scroll speeds
 - Pauses during scrolling
 - Smooth scroll simulation
 
-### 5. Browser Fingerprint Masking
+### 6. Browser Fingerprint Masking
 
 - Removes webdriver detection
 - Modifies navigator properties
 - Randomizes canvas fingerprint
 
-### 6. Business Hours Scheduling
+### 7. Business Hours Scheduling
 
 Only operates during configured business hours to avoid suspicion.
 
-### 7. Rate Limiting
+### 8. Rate Limiting
 
 - Hourly and daily limits
 - Automatic waiting when limits reached
@@ -160,12 +204,42 @@ Only operates during configured business hours to avoid suspicion.
 
 ## Safety Considerations
 
-⚠️ **Warning**: Automating LinkedIn may violate their Terms of Service. Use at your own risk.
+⚠️ **CRITICAL WARNING**: Automating LinkedIn **violates their Terms of Service** and carries **severe legal and account consequences**:
 
-- Always use conservative rate limits
-- Enable business hours scheduling
-- Monitor for checkpoint/verification requests
-- Don't run 24/7
+- **Account Risk**: LinkedIn actively detects and permanently bans automated accounts. Bans are difficult to appeal and may affect your professional reputation.
+- **Legal Risk**: Unauthorized automation may violate the Computer Fraud and Abuse Act (CFAA), LinkedIn's Terms of Service, and local data protection laws (GDPR, CCPA, etc.).
+- **Liability**: You are solely responsible for legal consequences, including potential lawsuits from LinkedIn or affected users.
+
+### Mandatory Safety Requirements
+
+**Only use this tool on test or secondary accounts that you can afford to lose.** Never automate your primary LinkedIn account.
+
+**Implement Automated Safeguards**:
+
+- Detect checkpoint/verification/CAPTCHA challenges immediately and **automatically stop all automation**
+- Stop automation on first sign of suspicious activity detection (rate limiting, IP blocks, unusual login alerts)
+- Implement automated account monitoring and disable automation proactively
+- Never ignore or attempt to bypass LinkedIn's security challenges
+
+**Rate Limiting and Scheduling**:
+
+- Use **very conservative rate limits**: ≤10 actions/hour, ≤50 actions/day
+- **Enforce business-hours-only operation**: 9 AM–5 PM in the account's timezone
+- Add random delays of 2–5 minutes between actions
+- Never run for extended periods (max 2–4 hours per day)
+
+**Monitoring and Compliance**:
+
+- Monitor account activity and security alerts in real-time
+- Immediately pause automation upon any unexpected behavior
+- Review [LinkedIn's Official Automation Policy](https://www.linkedin.com/legal/professional-community-policies) and [Terms of Service](https://www.linkedin.com/legal/user-agreement) before any use
+- Use official LinkedIn APIs where available instead of browser automation
+
+**Your Responsibility**: By using this tool, you acknowledge that:
+
+1. You understand the risks and legal consequences
+2. You will use it only on disposable test accounts
+3. You accept full liability for any account bans, legal action, or damages
 
 ## License
 

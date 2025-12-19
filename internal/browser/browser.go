@@ -4,6 +4,7 @@ package browser
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/go-rod/rod"
@@ -55,9 +56,11 @@ func NewBrowser(opts Options) (*Browser, error) {
 
 	// Set user agent if provided
 	if opts.UserAgent != "" {
-		page.MustSetUserAgent(&proto.NetworkSetUserAgentOverride{
+		if err := page.SetUserAgent(&proto.NetworkSetUserAgentOverride{
 			UserAgent: opts.UserAgent,
-		})
+		}); err != nil {
+			return nil, fmt.Errorf("setting user agent: %w", err)
+		}
 	}
 
 	return &Browser{browser: browser, page: page, options: opts}, nil
@@ -71,9 +74,11 @@ func (b *Browser) NewPage() (*rod.Page, error) {
 	}
 
 	if b.options.UserAgent != "" {
-		page.MustSetUserAgent(&proto.NetworkSetUserAgentOverride{
+		if err := page.SetUserAgent(&proto.NetworkSetUserAgentOverride{
 			UserAgent: b.options.UserAgent,
-		})
+		}); err != nil {
+			return nil, fmt.Errorf("setting user agent: %w", err)
+		}
 	}
 
 	return page, nil
@@ -86,8 +91,7 @@ func (b *Browser) Navigate(ctx context.Context, url string) error {
 
 // WaitForElement waits for an element to appear.
 func (b *Browser) WaitForElement(selector string, timeout time.Duration) (*rod.Element, error) {
-	b.page.Timeout(timeout)
-	return b.page.Element(selector)
+	return b.page.Timeout(timeout).Element(selector)
 }
 
 // Click clicks an element.
@@ -146,7 +150,7 @@ func (b *Browser) Screenshot(path string) error {
 		return err
 	}
 	_ = data
-	return nil
+	return os.WriteFile(path, data, 0644)
 }
 
 // GetURL returns current URL.

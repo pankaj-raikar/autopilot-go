@@ -29,7 +29,8 @@ func NewMessenger(engine *stealth.Engine, store *storage.SQLiteStorage) *Messeng
 
 // SendMessage sends a message to a connection.
 func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message string) error {
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 
 	profileID := profile.ProfileID
 	if profileID == "" {
@@ -57,7 +58,7 @@ func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message
 		return fmt.Errorf("failed to click message input: %w", err)
 	}
 
-	m.engine.SimpleRandomDelay(500, 1000)
+	m.engine.SimpleRandomDelay(ctx, 500, 1000)
 
 	// Type message with human-like behavior
 	if err := m.engine.TypeText(ctx, page, message); err != nil {
@@ -67,10 +68,10 @@ func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message
 		}
 	}
 
-	m.engine.SimpleRandomDelay(1000, 2000)
+	m.engine.SimpleRandomDelay(ctx, 1000, 2000)
 
 	// Click send button
-	if err := m.clickSendButton(page); err != nil {
+	if err := m.clickSendButton(ctx, page); err != nil {
 		return fmt.Errorf("failed to send message: %w", err)
 	}
 
@@ -86,7 +87,9 @@ func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message
 	}
 
 	if err := m.storage.CreateMessage(&msg); err != nil {
-		fmt.Printf("Warning: failed to save message: %v\n", err)
+		// Message was sent successfully, but failed to persist to storage.
+		// This is a data loss scenario that should be logged and handled carefully.
+		return fmt.Errorf("message sent but failed to save to storage: %w", err)
 	}
 
 	return nil
@@ -111,7 +114,7 @@ func (m *Messenger) findMessageInput(page *rod.Page) (*rod.Element, error) {
 }
 
 // clickSendButton clicks the send button.
-func (m *Messenger) clickSendButton(page *rod.Page) error {
+func (m *Messenger) clickSendButton(ctx context.Context, page *rod.Page) error {
 	selectors := []string{
 		"button.msg-form__send-button",
 		"button[type='submit']",
@@ -120,7 +123,7 @@ func (m *Messenger) clickSendButton(page *rod.Page) error {
 	for _, sel := range selectors {
 		btn, err := page.Timeout(2 * time.Second).Element(sel)
 		if err == nil {
-			m.engine.SimpleRandomDelay(300, 600)
+			m.engine.SimpleRandomDelay(ctx, 300, 600)
 			return btn.Click("left", 1)
 		}
 	}
@@ -143,6 +146,6 @@ func (m *Messenger) SendTemplatedMessage(page *rod.Page, profile storage.Profile
 }
 
 // GetConversation retrieves conversation with a profile.
-func (m *Messenger) GetConversation(profileID string) ([]storage.Message, error) {
+func (m *Messenger) GetConversation(profileID int64) ([]storage.Message, error) {
 	return m.storage.GetMessagesByProfile(profileID)
 }

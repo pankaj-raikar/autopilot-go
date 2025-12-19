@@ -78,15 +78,27 @@ func (p *Parser) parseResultItem(item *rod.Element) (storage.Profile, error) {
 	}
 
 	// Get company from headline if possible
+	// Note: Company extraction uses common English delimiters but may fail for non-English
+	// headlines or unusual formats. We prefer skipping extraction over incorrect parsing.
+	// Future enhancement: Add language detection or expand delimiter list for better coverage.
 	if profile.Headline != "" {
-		parts := strings.Split(profile.Headline, " at ")
-		if len(parts) > 1 {
-			profile.Company = strings.TrimSpace(parts[1])
+		headline := strings.ToLower(profile.Headline)
+		var company string
+
+		// Try common delimiters in order of preference (English first, then others)
+		delimiters := []string{" at ", " @ ", " chez ", " bei ", " en ", " in "}
+
+		for _, delimiter := range delimiters {
+			if idx := strings.Index(headline, delimiter); idx != -1 {
+				// Extract everything after the delimiter
+				company = strings.TrimSpace(profile.Headline[idx+len(delimiter):])
+				if company != "" {
+					profile.Company = company
+					break
+				}
+			}
 		}
 	}
-
-	profile.CreatedAt = time.Now()
-	profile.UpdatedAt = time.Now()
 
 	return profile, nil
 }

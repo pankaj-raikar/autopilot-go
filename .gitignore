@@ -20,8 +20,7 @@ data/*.db
 data/*.sqlite
 
 # Session files (contains auth cookies)
-data/session.json/
-*.json
+data/session.json
 
 # Config files with credentials
 config.yaml

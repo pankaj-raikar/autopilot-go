@@ -60,19 +60,22 @@ func (t *Tracker) GetStats() (Stats, error) {
 	stats := Stats{}
 
 	pending, err := t.storage.GetConnectionRequestsByStatus("pending")
-	if err == nil {
-		stats.Pending = len(pending)
+	if err != nil {
+		return Stats{}, err
 	}
+	stats.Pending = len(pending)
 
 	accepted, err := t.storage.GetConnectionRequestsByStatus("accepted")
-	if err == nil {
-		stats.Accepted = len(accepted)
+	if err != nil {
+		return Stats{}, err
 	}
+	stats.Accepted = len(accepted)
 
 	rejected, err := t.storage.GetConnectionRequestsByStatus("rejected")
-	if err == nil {
-		stats.Rejected = len(rejected)
+	if err != nil {
+		return Stats{}, err
 	}
+	stats.Rejected = len(rejected)
 
 	stats.Total = stats.Pending + stats.Accepted + stats.Rejected
 
