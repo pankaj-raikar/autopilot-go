@@ -18,9 +18,9 @@ type Paginator struct {
 }
 
 // NewPaginator creates a new paginator.
-func NewPaginator(engine *stealth.Engine, maxPages int) *Paginator {
+func NewPaginator(engine *stealth.Engine, maxPages int) (*Paginator, error) {
 	if engine == nil {
-		panic("engine cannot be nil")
+		return nil, fmt.Errorf("engine cannot be nil")
 	}
 	if maxPages < 1 {
 		maxPages = 1
@@ -29,7 +29,7 @@ func NewPaginator(engine *stealth.Engine, maxPages int) *Paginator {
 		engine:      engine,
 		currentPage: 1,
 		maxPages:    maxPages,
-	}
+	}, nil
 }
 
 // CurrentPage returns the current page number.
@@ -49,7 +49,7 @@ func (p *Paginator) HasNextPage(page *rod.Page) bool {
 }
 
 // NextPage navigates to the next page.
-func (p *Paginator) NextPage(page *rod.Page) error {
+func (p *Paginator) NextPage(ctx context.Context, page *rod.Page) error {
 	if p.currentPage >= p.maxPages {
 		return fmt.Errorf("already at max page")
 	}
@@ -65,7 +65,6 @@ func (p *Paginator) NextPage(page *rod.Page) error {
 		return fmt.Errorf("failed to scroll to next button: %w", err)
 	}
 
-	ctx := context.Background()
 	p.engine.SimpleRandomDelay(ctx, 500, 1000)
 
 	if err := nextBtn.Click("left", 1); err != nil {
@@ -85,7 +84,7 @@ func (p *Paginator) NextPage(page *rod.Page) error {
 }
 
 // GoToPage navigates to a specific page.
-func (p *Paginator) GoToPage(page *rod.Page, pageNum int) error {
+func (p *Paginator) GoToPage(ctx context.Context, page *rod.Page, pageNum int) error {
 	if pageNum < 1 || pageNum > p.maxPages {
 		return fmt.Errorf("invalid page number: %d", pageNum)
 	}
@@ -101,7 +100,6 @@ func (p *Paginator) GoToPage(page *rod.Page, pageNum int) error {
 		return fmt.Errorf("failed to scroll to page button: %w", err)
 	}
 
-	ctx := context.Background()
 	p.engine.SimpleRandomDelay(ctx, 500, 1000)
 
 	if err := pageBtn.Click("left", 1); err != nil {

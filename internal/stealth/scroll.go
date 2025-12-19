@@ -28,6 +28,14 @@ func (s *ScrollSimulator) Scroll(ctx context.Context, page *rod.Page, amount flo
 		scrollSpeed = s.config.ScrollSpeed
 	}
 
+	// Clamp to reasonable range
+	if scrollSpeed < 0.5 {
+		scrollSpeed = 0.5
+	}
+	if scrollSpeed > 5.0 {
+		scrollSpeed = 5.0
+	}
+
 	// Base step size adjusted by scroll speed
 	baseStepSize := 50.0 / scrollSpeed
 	steps := int(amount / baseStepSize)
@@ -61,8 +69,8 @@ func (s *ScrollSimulator) Scroll(ctx context.Context, page *rod.Page, amount flo
 		}
 
 		// Variable scroll amount per step with jitter
-		jitter := float64(rand.Intn(30)-15) / 10.0 // -1.5 to +1.5 jitter
-		stepAmount := (baseStepSize + jitter) * direction
+		jitterPercent := (float64(rand.Intn(60)) - 30.0) / 100.0 // -0.3 to +0.3
+		stepAmount := baseStepSize * (1.0 + jitterPercent) * direction
 		page.Mouse.MustScroll(0, stepAmount)
 
 		// Variable delay between scroll steps

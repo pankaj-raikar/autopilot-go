@@ -29,8 +29,7 @@ func NewMessenger(engine *stealth.Engine, store *storage.SQLiteStorage) *Messeng
 
 // SendMessage sends a message to a connection.
 func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	ctx := context.Background()
 
 	profileID := profile.ProfileID
 	if profileID == "" {

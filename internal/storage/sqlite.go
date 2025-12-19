@@ -177,8 +177,16 @@ func (s *SQLiteStorage) GetWeeklyConnectionCount() (int, error) {
 }
 
 // SaveMessage saves a message.
+// SaveMessage saves a message.
 func (s *SQLiteStorage) SaveMessage(m *Message) error {
-	return s.SaveMessage(m)
+	result, err := s.db.Exec("INSERT INTO messages (profile_id, content, is_inbound, sent_at, created_at) VALUES (?, ?, ?, ?, ?)",
+		m.ProfileID, m.Content, m.IsInbound, m.SentAt, time.Now())
+	if err != nil {
+		return err
+	}
+	id, _ := result.LastInsertId()
+	m.ID = id
+	return nil
 }
 
 // GetTodayMessageCount returns messages sent today.

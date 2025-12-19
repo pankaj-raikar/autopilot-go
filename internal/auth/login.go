@@ -27,6 +27,8 @@ func (l *LoginManager) Login(page *rod.Page, email, password string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
+	page = page.Context(ctx)
+
 	// Navigate to LinkedIn login
 	if err := page.Navigate("https://www.linkedin.com/login"); err != nil {
 		return fmt.Errorf("failed to navigate to login: %w", err)
@@ -78,8 +80,11 @@ func (l *LoginManager) Login(page *rod.Page, email, password string) error {
 		return fmt.Errorf("failed to click login button: %w", err)
 	}
 
-	// Wait for navigation and verify login
-	time.Sleep(3 * time.Second)
+	select {
+	case <-time.After(3 * time.Second):
+	case <-ctx.Done():
+		return fmt.Errorf("login timeout: %w", ctx.Err())
+	}
 
 	if !l.IsLoggedIn(page) {
 		return fmt.Errorf("login verification failed: not logged in after submission")

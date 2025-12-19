@@ -86,7 +86,7 @@ func (p *Parser) parseResultItem(item *rod.Element) (storage.Profile, error) {
 		var company string
 
 		// Try common delimiters in order of preference (English first, then others)
-		delimiters := []string{" at ", " @ ", " chez ", " bei ", " en ", " in "}
+		delimiters := []string{" at ", " @ ", " chez ", " bei ", " en "}
 
 		for _, delimiter := range delimiters {
 			if idx := strings.Index(headline, delimiter); idx != -1 {

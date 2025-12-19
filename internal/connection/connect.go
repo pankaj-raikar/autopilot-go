@@ -34,6 +34,15 @@ func NewConnector(engine *stealth.Engine, store *storage.SQLiteStorage) *Connect
 func (c *Connector) SendConnectionRequest(page *rod.Page, profile storage.Profile, note string) error {
 	ctx := context.Background()
 
+	// Validate profile has an identifier
+	profileID := profile.ProfileID
+	if profileID == "" {
+		profileID = profile.LinkedInID
+	}
+	if profileID == "" {
+		return fmt.Errorf("profile has no valid identifier")
+	}
+
 	// Check rate limits
 	if !c.limiter.TryAcquire() {
 		return fmt.Errorf("rate limit exceeded")
@@ -83,14 +92,6 @@ func (c *Connector) SendConnectionRequest(page *rod.Page, profile storage.Profil
 	// Record the request (no-op since TryAcquire already records it)
 	// c.limiter.RecordSend()
 
-	profileID := profile.ProfileID
-	if profileID == "" {
-		profileID = profile.LinkedInID
-	}
-
-	if profileID == "" {
-		return fmt.Errorf("profile has no valid identifier")
-	}
 	request := storage.ConnectionRequest{
 		ProfileID:   profileID,
 		Status:      "pending",
