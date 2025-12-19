@@ -1,0 +1,55 @@
+# Binaries
+autopilot
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Go build artifacts
+*.test
+*.out
+/vendor/
+go.work
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+data/*.db
+data/*.sqlite
+
+# Session files (contains auth cookies)
+data/session.json/
+*.json
+
+# Config files with credentials
+config.yaml
+.env
+.env.local
+configs/config.yaml
+
+# Log files
+*.log
+logs/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Test coverage
+coverage.txt
+coverage.out
+*.cover
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+#Docs
+docs

@@ -1,0 +1,116 @@
+// Package auth provides LinkedIn authentication functionality.
+package auth
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/go-rod/rod"
+	"github.com/pankajraikar/autopilot/internal/stealth"
+)
+
+// LoginManager handles LinkedIn login operations.
+type LoginManager struct {
+	engine *stealth.Engine
+}
+
+// NewLoginManager creates a new login manager.
+func NewLoginManager(engine *stealth.Engine) *LoginManager {
+	return &LoginManager{
+		engine: engine,
+	}
+}
+
+// Login performs LinkedIn login with credentials.
+func (l *LoginManager) Login(page *rod.Page, email, password string) error {
+	ctx := context.Background()
+
+	// Navigate to LinkedIn login
+	if err := page.Navigate("https://www.linkedin.com/login"); err != nil {
+		return fmt.Errorf("failed to navigate to login: %w", err)
+	}
+
+	// Wait for page to load
+	time.Sleep(2 * time.Second)
+
+	// Find and fill email field
+	emailField, err := page.Element("#username")
+	if err != nil {
+		return fmt.Errorf("failed to find email field: %w", err)
+	}
+
+	// Click and type email with human-like behavior
+	if err := emailField.Click("left", 1); err != nil {
+		return fmt.Errorf("failed to click email field: %w", err)
+	}
+	l.engine.SimpleRandomDelay(500, 1000)
+
+	if err := l.engine.TypeText(ctx, page, email); err != nil {
+		return fmt.Errorf("failed to type email: %w", err)
+	}
+
+	// Find and fill password field
+	passwordField, err := page.Element("#password")
+	if err != nil {
+		return fmt.Errorf("failed to find password field: %w", err)
+	}
+
+	if err := passwordField.Click("left", 1); err != nil {
+		return fmt.Errorf("failed to click password field: %w", err)
+	}
+	l.engine.SimpleRandomDelay(500, 1000)
+
+	if err := l.engine.TypeText(ctx, page, password); err != nil {
+		return fmt.Errorf("failed to type password: %w", err)
+	}
+
+	// Click login button
+	l.engine.SimpleRandomDelay(1000, 2000)
+	loginBtn, err := page.Element("button[type='submit']")
+	if err != nil {
+		return fmt.Errorf("failed to find login button: %w", err)
+	}
+
+	if err := loginBtn.Click("left", 1); err != nil {
+		return fmt.Errorf("failed to click login button: %w", err)
+	}
+
+	// Wait for navigation
+	time.Sleep(5 * time.Second)
+
+	return nil
+}
+
+// IsLoggedIn checks if user is currently logged in.
+func (l *LoginManager) IsLoggedIn(page *rod.Page) bool {
+	// Check if we're on LinkedIn domain first
+	url := page.MustInfo().URL
+	if url == "" || url == "about:blank" {
+		return false
+	}
+
+	// Check for multiple possible indicators of being logged in
+	// Try feed identity module (main feed)
+	if _, err := page.Timeout(3 * time.Second).Element(".feed-identity-module"); err == nil {
+		return true
+	}
+
+	// Try global nav (appears on all logged-in pages)
+	if _, err := page.Timeout(3 * time.Second).Element(".global-nav"); err == nil {
+		return true
+	}
+
+	// Try nav element (another indicator)
+	if _, err := page.Timeout(3 * time.Second).Element("nav.global-nav__nav"); err == nil {
+		return true
+	}
+
+	// Check if we can see the user menu
+	if _, err := page.Timeout(3 * time.Second).Element("#global-nav-icon"); err == nil {
+		return true
+	}
+
+	// If none found, not logged in
+	return false
+}

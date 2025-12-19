@@ -1,0 +1,132 @@
+# LinkedIn Automation Tool Configuration
+# Copy this file to config.yaml and customize as needed
+
+# =============================================================================
+# LinkedIn Settings
+# =============================================================================
+linkedin:
+  # Search parameters
+  search:
+    # Keywords to search for (e.g., job titles, skills)
+    keywords:
+      - "software engineer"
+      - "developer"
+    # Location filter
+    location: "San Francisco Bay Area"
+    # Company filter (optional)
+    company: ""
+    # Maximum number of results to collect
+    max_results: 100
+    # Maximum number of pages to navigate
+    max_pages: 10
+
+# =============================================================================
+# Connection Request Settings
+# =============================================================================
+connection:
+  # Maximum connection requests per day (recommended: 25 or less)
+  daily_limit: 25
+  # Personalized note template
+  # Available variables: {{firstName}}, {{lastName}}, {{company}}, {{title}}
+  note_template: |
+    Hi {{firstName}}, I noticed you work at {{company}} and I'd love to connect 
+    and learn more about your work. Looking forward to connecting!
+  # Delay between connection requests (in seconds)
+  min_delay_seconds: 30
+  max_delay_seconds: 120
+
+# =============================================================================
+# Messaging Settings
+# =============================================================================
+messaging:
+  # Enable/disable follow-up messaging
+  enabled: true
+  # Delay before sending follow-up after connection accepted (in hours)
+  follow_up_delay_hours: 24
+  # Follow-up message template
+  # Available variables: {{firstName}}, {{lastName}}, {{company}}, {{title}}
+  template: |
+    Thanks for connecting, {{firstName}}! I'm always looking to expand my 
+    professional network. Feel free to reach out if there's anything I can help with.
+
+# =============================================================================
+# Stealth Settings (Anti-Detection)
+# =============================================================================
+stealth:
+  # Enable human-like mouse movements using Bézier curves
+  mouse_movement: true
+  # Enable realistic typing simulation with occasional typos
+  typing_simulation: true
+  # Enable randomized delays between actions
+  random_delays: true
+  # Enable natural scrolling behavior
+  scroll_behavior: true
+  # Enable browser fingerprint masking
+  fingerprint_masking: true
+  # Enable activity scheduling (work within business hours)
+  activity_scheduling: true
+  # Enable natural hover patterns before clicking
+  hover_patterns: true
+  # Business hours configuration (for activity scheduling)
+  business_hours:
+    # Start hour (0-23)
+    start: 9
+    # End hour (0-23)
+    end: 18
+    # Timezone (IANA format)
+    timezone: "America/Los_Angeles"
+
+# =============================================================================
+# Rate Limiting
+# =============================================================================
+rate_limits:
+  connections:
+    # Maximum connection requests per day
+    per_day: 25
+    # Maximum connection requests per hour
+    per_hour: 5
+    # Delay between requests (seconds)
+    min_delay_seconds: 30
+    max_delay_seconds: 120
+  messages:
+    # Maximum messages per day
+    per_day: 10
+    # Maximum messages per hour
+    per_hour: 3
+    # Delay between messages (seconds)
+    min_delay_seconds: 10
+    max_delay_seconds: 60
+  page_views:
+    # Maximum page views per minute
+    per_minute: 10
+    # Maximum page views per hour
+    per_hour: 100
+
+# =============================================================================
+# Automation Behavior
+# =============================================================================
+automation:
+  # Dry run mode - navigate but don't actually send requests
+  dry_run: false
+  # Run browser in headless mode (no visible window)
+  headless: false
+
+# =============================================================================
+# Logging Configuration
+# =============================================================================
+logging:
+  # Log level: debug, info, warn, error
+  level: "info"
+  # Output format: json or console
+  format: "console"
+  # Output destination: stdout, stderr, or file path
+  output: "stdout"
+
+# =============================================================================
+# File Paths
+# =============================================================================
+paths:
+  # SQLite database for state persistence
+  database: "./data/state.db"
+  # Cookie file for session persistence
+  cookies: "./data/cookies.json"
