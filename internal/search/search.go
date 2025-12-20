@@ -50,8 +50,13 @@ func (s *Searcher) Search(page *rod.Page, params SearchParams) error {
 		return fmt.Errorf("failed to navigate to search: %w", err)
 	}
 
-	// Wait for results container to load (with 10-second timeout)
-	if _, err := page.Timeout(10 * time.Second).Element(".search-results-container"); err != nil {
+	// Ensure the navigation finishes loading before we wait for results
+	if err := page.Timeout(20 * time.Second).WaitLoad(); err != nil {
+		return fmt.Errorf("search page did not finish loading: %w", err)
+	}
+
+	// Wait for results container to load (LinkedIn sometimes uses different wrappers)
+	if err := waitForResults(page, 60*time.Second); err != nil {
 		return fmt.Errorf("search results failed to load: %w", err)
 	}
 
@@ -96,18 +101,34 @@ func (s *Searcher) buildSearchURL(params SearchParams) string {
 
 // GetResultCount returns the number of search results.
 func (s *Searcher) GetResultCount(page *rod.Page) (int, error) {
-	// Try to find result count element
-	elem, err := page.Timeout(5 * time.Second).Element(".search-results-container h2")
-	if err != nil {
-		return 0, fmt.Errorf("failed to find result count: %w", err)
+	// Try multiple selectors for result count based on current LinkedIn DOM
+	selectors := []string{
+		// Current LinkedIn selectors
+		".search-results-container h2",
+		"div[aria-label*='results'] h2",
+		"h2[aria-label*='results']",
+		"span[aria-label*='results']",
+		// Fallback selectors
+		".search-results__total",
+		".search-results-container .search-results__total",
 	}
 
-	text, err := elem.Text()
-	if err != nil {
-		return 0, fmt.Errorf("failed to get result text: %w", err)
+	var text string
+	var err error
+
+	for _, sel := range selectors {
+		if elem, findErr := page.Timeout(3 * time.Second).Element(sel); findErr == nil {
+			if text, err = elem.Text(); err == nil && text != "" {
+				break
+			}
+		}
 	}
 
-	// Parse count from text (e.g., "About 1,234 results")
+	if text == "" {
+		return 0, fmt.Errorf("failed to find result count with any selector")
+	}
+
+	// Parse count from text (e.g., "About 1,234 results", "1,234 results")
 	re := regexp.MustCompile(`[\d,]+`)
 	match := re.FindString(text)
 	if match == "" {
@@ -126,6 +147,82 @@ func (s *Searcher) GetResultCount(page *rod.Page) (int, error) {
 
 // HasResults checks if search has results.
 func (s *Searcher) HasResults(page *rod.Page) bool {
-	_, err := page.Timeout(3 * time.Second).Element(".search-results-container .entity-result")
-	return err == nil
+	// Try updated selectors for search results
+	selectors := []string{
+		// Current LinkedIn selectors
+		"a[href*='/in/'][href*='/search/']",
+		"li.reusable-search__result-container",
+		".reusable-search__result-container",
+		// Fallback selectors
+		".search-results-container a[href*='/in/']",
+		".entity-result",
+	}
+
+	for _, sel := range selectors {
+		if _, err := page.Timeout(3 * time.Second).Elements(sel); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// waitForResults waits for any known LinkedIn search results container to appear.
+func waitForResults(page *rod.Page, timeout time.Duration) error {
+	// Try to dismiss modals first (non-blocking)
+	go func() {
+		if modalDismiss, err := page.Timeout(500 * time.Millisecond).Element("button[aria-label='Dismiss']"); err == nil {
+			modalDismiss.Click("left", 1)
+		}
+	}()
+	go func() {
+		if gotIt, err := page.Timeout(500 * time.Millisecond).Element("button[aria-label='Got it']"); err == nil {
+			gotIt.Click("left", 1)
+		}
+	}()
+
+	time.Sleep(1 * time.Second) // Give modals a chance to dismiss
+
+	// Check for login/checkpoint redirect first
+	if _, err := page.Timeout(1 * time.Second).Element("#username"); err == nil {
+		return fmt.Errorf("login page detected (session likely expired)")
+	}
+	if _, err := page.Timeout(1 * time.Second).Element(".checkpoint-content"); err == nil {
+		return fmt.Errorf("checkpoint page detected")
+	}
+
+	// Updated selectors based on current LinkedIn DOM structure
+	// Primary check: Look for profile links directly (most reliable)
+	if els, err := page.Timeout(timeout).Elements("a[href*='/in/'][href*='/search/']"); err == nil && len(els) > 0 {
+		return nil
+	}
+
+	// Fallback: Try various container selectors based on DOM analysis
+	selectors := []string{
+		// Current LinkedIn search result containers
+		"ul.reusable-search__entity-result-list",
+		"div.reusable-search__entity-result-list",
+		"li.reusable-search__result-container",
+		".reusable-search__result-container",
+		// Legacy selectors that might still work
+		".search-results-container",
+		".search-marvel-srp",
+		"main[aria-label='Search results']",
+		// Generic result containers
+		"[data-urn*='person']",
+		"[data-test-id*='search-result']",
+	}
+
+	// Try each selector with shorter timeout for faster fallback
+	for _, sel := range selectors {
+		if _, err := page.Timeout(3 * time.Second).Element(sel); err == nil {
+			return nil
+		}
+	}
+
+	// Final fallback: Check if page has any profile links at all
+	if _, err := page.Timeout(2 * time.Second).Element("a[href*='/in/']"); err == nil {
+		return nil // Found profile links, consider it success
+	}
+
+	return fmt.Errorf("no results container found within %s", timeout)
 }

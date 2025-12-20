@@ -2,6 +2,7 @@
 package search
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -18,16 +19,44 @@ func NewParser() *Parser {
 }
 
 // ParseResults parses search results from the page.
+// Uses documented DOM structure from linkedin-dom-structure.md
 func (p *Parser) ParseResults(page *rod.Page) ([]storage.Profile, error) {
 	var profiles []storage.Profile
 
-	// Wait for results
+	// Wait for results to fully load
 	time.Sleep(2 * time.Second)
 
-	// Find all result items
-	items, err := page.Elements(".search-results-container .entity-result")
-	if err != nil {
-		return nil, err
+	// Updated selectors based on current LinkedIn DOM analysis
+	selectors := []string{
+		// Primary: Profile links in search results (most reliable)
+		"a[href*='/in/'][href*='/search/']",
+		// Current LinkedIn search result containers
+		"li.reusable-search__result-container a[href*='/in/']",
+		".reusable-search__result-container a[href*='/in/']",
+		// Fallback: Container elements
+		"li.reusable-search__result-container",
+		"ul.reusable-search__entity-result-list > li",
+		"div.reusable-search__entity-result-list > div",
+		// Legacy fallbacks
+		".entity-result a[href*='/in/']",
+		".entity-result",
+		// Generic profile links
+		"a[href*='/in/']",
+	}
+
+	var items rod.Elements
+	var err error
+
+	// Try each selector until we find results
+	for _, sel := range selectors {
+		items, err = page.Elements(sel)
+		if err == nil && len(items) > 0 {
+			break
+		}
+	}
+
+	if len(items) == 0 {
+		return nil, fmt.Errorf("no search results found with any selector")
 	}
 
 	for _, item := range items {
@@ -35,72 +64,91 @@ func (p *Parser) ParseResults(page *rod.Page) ([]storage.Profile, error) {
 		if err != nil {
 			continue // Skip failed items
 		}
-		profiles = append(profiles, profile)
+		// Only add if we got a valid profile with a name
+		if profile.Name != "" {
+			profiles = append(profiles, profile)
+		}
 	}
 
 	return profiles, nil
 }
 
 // parseResultItem parses a single search result.
+// DOM structure per linkedin-dom-structure.md:
+// - Profile links contain /in/{vanity-name}/ in href
+// - Name, headline, location are in text content
+// - Connect button is a link to /preload/search-custom-invite/?vanityName={name}
 func (p *Parser) parseResultItem(item *rod.Element) (storage.Profile, error) {
 	profile := storage.Profile{}
 
-	// Get profile link
-	link, err := item.Element("a.app-aware-link")
-	if err == nil {
-		href, _ := link.Attribute("href")
-		if href != nil {
-			profile.LinkedInURL = p.cleanProfileURL(*href)
-			profile.ProfileID = p.extractProfileID(*href)
-			profile.URL = profile.LinkedInURL
+	// Get href attribute - could be on the item itself or a child link
+	href, err := item.Attribute("href")
+	if err != nil || href == nil || *href == "" {
+		// Try to find profile link within the item
+		if link, linkErr := item.Element("a[href*='/in/']"); linkErr == nil {
+			href, _ = link.Attribute("href")
 		}
 	}
 
-	// Get name
-	nameElem, err := item.Element(".entity-result__title-text a span[aria-hidden='true']")
-	if err == nil {
-		profile.Name, _ = nameElem.Text()
-		profile.Name = strings.TrimSpace(profile.Name)
+	if href != nil && *href != "" {
+		profile.LinkedInURL = p.cleanProfileURL(*href)
+		profile.ProfileID = p.extractProfileID(*href)
+		profile.URL = profile.LinkedInURL
 	}
 
-	// Get headline (title)
-	headlineElem, err := item.Element(".entity-result__primary-subtitle")
-	if err == nil {
-		profile.Headline, _ = headlineElem.Text()
-		profile.Headline = strings.TrimSpace(profile.Headline)
-	}
+	// Get the full text content and parse it
+	// LinkedIn search results typically have: Name • Connection degree \n Headline \n Location
+	text, err := item.Text()
+	if err == nil && text != "" {
+		lines := strings.Split(strings.TrimSpace(text), "\n")
 
-	// Get location
-	locationElem, err := item.Element(".entity-result__secondary-subtitle")
-	if err == nil {
-		profile.Location, _ = locationElem.Text()
-		profile.Location = strings.TrimSpace(profile.Location)
-	}
-
-	// Get company from headline if possible
-	// Note: Company extraction uses common English delimiters but may fail for non-English
-	// headlines or unusual formats. We prefer skipping extraction over incorrect parsing.
-	// Future enhancement: Add language detection or expand delimiter list for better coverage.
-	if profile.Headline != "" {
-		headline := strings.ToLower(profile.Headline)
-		var company string
-
-		// Try common delimiters in order of preference (English first, then others)
-		delimiters := []string{" at ", " @ ", " chez ", " bei ", " en "}
-
-		for _, delimiter := range delimiters {
-			if idx := strings.Index(headline, delimiter); idx != -1 {
-				// Extract everything after the delimiter
-				company = strings.TrimSpace(profile.Headline[idx+len(delimiter):])
-				if company != "" {
-					profile.Company = company
-					break
-				}
+		// First line usually contains name (may include "• 1st", "• 2nd", etc.)
+		if len(lines) > 0 {
+			nameLine := strings.TrimSpace(lines[0])
+			// Remove connection degree indicator
+			if idx := strings.Index(nameLine, "•"); idx != -1 {
+				nameLine = strings.TrimSpace(nameLine[:idx])
 			}
+			profile.Name = nameLine
 		}
+
+		// Second line is usually the headline/title
+		if len(lines) > 1 {
+			profile.Headline = strings.TrimSpace(lines[1])
+		}
+
+		// Third line is usually location
+		if len(lines) > 2 {
+			profile.Location = strings.TrimSpace(lines[2])
+		}
+	}
+
+	// Extract company from headline if possible
+	if profile.Headline != "" {
+		profile.Company = p.extractCompany(profile.Headline)
 	}
 
 	return profile, nil
+}
+
+// extractCompany extracts company name from headline.
+// Handles common formats like "Title at Company" or "Title @ Company"
+func (p *Parser) extractCompany(headline string) string {
+	headlineLower := strings.ToLower(headline)
+
+	// Try common delimiters in order of preference
+	delimiters := []string{" at ", " @ ", " chez ", " bei ", " en "}
+
+	for _, delimiter := range delimiters {
+		if idx := strings.Index(headlineLower, delimiter); idx != -1 {
+			// Extract everything after the delimiter from original headline
+			company := strings.TrimSpace(headline[idx+len(delimiter):])
+			if company != "" {
+				return company
+			}
+		}
+	}
+	return ""
 }
 
 // cleanProfileURL cleans the profile URL.

@@ -241,6 +241,25 @@ Only operates during configured business hours to avoid suspicion.
 2. You will use it only on disposable test accounts
 3. You accept full liability for any account bans, legal action, or damages
 
+## Documentation
+
+Detailed guides and implementation details for the LinkedIn automation framework:
+
+### Go + Rod Package Guide
+
+- [Real Account Context & Integration](docs/demo-code/real-account-context-integration.md) - Integration details for Pankaj Raikar's account.
+- [Project Setup & Initialization](docs/demo-code/project-setup.md) - Initializing the Go project and structure.
+- [Configuration & Selectors](docs/demo-code/configuration-selectors.md) - Environment variables and CSS/XPath selectors.
+- [Browser & Session Management](docs/demo-code/browser-management.md) - Handling browser instances and LinkedIn authentication.
+- [Core LinkedIn Functions](docs/demo-code/core-linkedin-functions.md) - Search, Connect, Messaging, and Profile extraction logic.
+- [Complete Utilities](docs/demo-code/complete-utilities.md) - Retry logic, logging, rate limiting, and wait helpers.
+- [Models & Data Types](docs/demo-code/models-data-types.md) - Struct definitions for the automation framework.
+- [Main Application](docs/demo-code/main-application.md) - The complete `main.go` implementation.
+
+### SaaS Deep Dive
+
+- [LinkedIn Messaging Deep Dive](docs/demo-code/messaging-deep-dive.md) - Advanced DOM analysis and messaging service for SaaS.
+
 ## License
 
 MIT License

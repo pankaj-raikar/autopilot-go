@@ -28,6 +28,7 @@ func NewMessenger(engine *stealth.Engine, store *storage.SQLiteStorage) *Messeng
 }
 
 // SendMessage sends a message to a connection.
+// Per DOM docs: Navigate to messaging thread and use div[role="textbox"] for input
 func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message string) error {
 	ctx := context.Background()
 
@@ -36,23 +37,29 @@ func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message
 		profileID = profile.LinkedInID
 	}
 
-	// Navigate to messaging
+	// Navigate to messaging - try direct thread if we have one, otherwise compose new
+	// The messaging URL pattern from documentation
 	msgURL := fmt.Sprintf("https://www.linkedin.com/messaging/thread/new/?recipient=%s", profileID)
+
+	m.engine.SimpleRandomDelay(ctx, 500, 1000)
 
 	if err := page.Navigate(msgURL); err != nil {
 		return fmt.Errorf("failed to navigate to messaging: %w", err)
 	}
 
-	// Wait for page load
-	time.Sleep(3 * time.Second)
+	// Wait for page load and messaging interface
+	if err := page.Timeout(10 * time.Second).WaitLoad(); err != nil {
+		return fmt.Errorf("messaging page did not load: %w", err)
+	}
+	time.Sleep(2 * time.Second)
 
-	// Find message input
+	// Find message input using documented selectors
 	msgInput, err := m.findMessageInput(page)
 	if err != nil {
 		return fmt.Errorf("failed to find message input: %w", err)
 	}
 
-	// Click input
+	// Focus on input by clicking
 	if err := msgInput.Click("left", 1); err != nil {
 		return fmt.Errorf("failed to click message input: %w", err)
 	}
@@ -61,9 +68,13 @@ func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message
 
 	// Type message with human-like behavior
 	if err := m.engine.TypeText(ctx, page, message); err != nil {
-		// Fallback to direct input
-		if err := msgInput.Input(message); err != nil {
-			return fmt.Errorf("failed to type message: %w", err)
+		// Fallback to direct input for contenteditable elements
+		// For contenteditable divs, we need to set textContent
+		if _, evalErr := msgInput.Eval(`(el, msg) => { el.textContent = msg; el.dispatchEvent(new Event('input', {bubbles: true})); }`, message); evalErr != nil {
+			// Final fallback: try Input method
+			if inputErr := msgInput.Input(message); inputErr != nil {
+				return fmt.Errorf("failed to type message: %w", inputErr)
+			}
 		}
 	}
 
@@ -73,6 +84,9 @@ func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message
 	if err := m.clickSendButton(ctx, page); err != nil {
 		return fmt.Errorf("failed to send message: %w", err)
 	}
+
+	// Wait for message to be sent
+	time.Sleep(1 * time.Second)
 
 	// Record message
 	msg := storage.Message{
@@ -95,10 +109,15 @@ func (m *Messenger) SendMessage(page *rod.Page, profile storage.Profile, message
 }
 
 // findMessageInput finds the message input field.
+// Per DOM docs (messaging-deep-dive.md):
+// - Primary: div[role="textbox"]
+// - Fallback: contenteditable elements
 func (m *Messenger) findMessageInput(page *rod.Page) (*rod.Element, error) {
+	// Selectors ordered by reliability per documentation
 	selectors := []string{
-		"div.msg-form__contenteditable",
-		"div[role='textbox']",
+		"div[role='textbox']",           // Primary - from DOM docs
+		"div[contenteditable='true']",   // Fallback - contenteditable
+		"div.msg-form__contenteditable", // Legacy selector
 		"div.msg-form__msg-content-container div[contenteditable='true']",
 	}
 
@@ -113,14 +132,20 @@ func (m *Messenger) findMessageInput(page *rod.Page) (*rod.Element, error) {
 }
 
 // clickSendButton clicks the send button.
+// Per DOM docs (messaging-deep-dive.md):
+// - Primary: button[aria-label*="Send"]
+// - Fallback: button with send-related class
 func (m *Messenger) clickSendButton(ctx context.Context, page *rod.Page) error {
+	// Selectors ordered by reliability per documentation
 	selectors := []string{
-		"button.msg-form__send-button",
-		"button[type='submit']",
+		"button[aria-label*='Send']",         // Primary - from DOM docs
+		"button[data-test-id='send-button']", // From messaging-deep-dive.md
+		"button.msg-form__send-button",       // Legacy selector
+		"button[type='submit']",              // Generic fallback
 	}
 
 	for _, sel := range selectors {
-		btn, err := page.Timeout(2 * time.Second).Element(sel)
+		btn, err := page.Timeout(3 * time.Second).Element(sel)
 		if err == nil {
 			m.engine.SimpleRandomDelay(ctx, 300, 600)
 			return btn.Click("left", 1)

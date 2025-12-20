@@ -4,10 +4,10 @@ package connection
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/go-rod/rod"
-	"github.com/go-rod/rod/lib/input"
 	"github.com/pankajraikar/autopilot/internal/stealth"
 	"github.com/pankajraikar/autopilot/internal/storage"
 )
@@ -31,16 +31,25 @@ func NewConnector(engine *stealth.Engine, store *storage.SQLiteStorage) *Connect
 }
 
 // SendConnectionRequest sends a connection request to a profile.
+// Uses the documented preload URL approach per linkedin-dom-structure.md:
+// URL pattern: /preload/search-custom-invite/?vanityName={username}
 func (c *Connector) SendConnectionRequest(page *rod.Page, profile storage.Profile, note string) error {
 	ctx := context.Background()
 
-	// Validate profile has an identifier
-	profileID := profile.ProfileID
-	if profileID == "" {
-		profileID = profile.LinkedInID
+	// Extract vanity name (profile ID) from profile
+	vanityName := profile.ProfileID
+	if vanityName == "" {
+		vanityName = profile.LinkedInID
 	}
-	if profileID == "" {
-		return fmt.Errorf("profile has no valid identifier")
+	if vanityName == "" {
+		// Try to extract from URL
+		vanityName = c.extractVanityName(profile.LinkedInURL)
+	}
+	if vanityName == "" {
+		vanityName = c.extractVanityName(profile.URL)
+	}
+	if vanityName == "" {
+		return fmt.Errorf("profile has no valid vanity name/identifier")
 	}
 
 	// Check rate limits
@@ -48,52 +57,44 @@ func (c *Connector) SendConnectionRequest(page *rod.Page, profile storage.Profil
 		return fmt.Errorf("rate limit exceeded")
 	}
 
-	// Navigate to profile
-	profileURL := profile.LinkedInURL
-	if profileURL == "" {
-		profileURL = profile.URL
-	}
-	if err := page.Navigate(profileURL); err != nil {
-		return fmt.Errorf("failed to navigate to profile: %w", err)
+	// Navigate directly to the connection invite URL (documented approach)
+	// This is more reliable than finding connect button on profile page
+	connectURL := fmt.Sprintf("https://www.linkedin.com/preload/search-custom-invite/?vanityName=%s", vanityName)
+
+	c.engine.SimpleRandomDelay(ctx, 1000, 2000)
+
+	if err := page.Navigate(connectURL); err != nil {
+		return fmt.Errorf("failed to navigate to connect URL: %w", err)
 	}
 
-	// Wait for page load
-	time.Sleep(3 * time.Second)
-	c.engine.SimulateScroll(ctx, page)
+	// Wait for modal to appear
+	// Per DOM docs: Modal container is div[role="dialog"] or div[id="artdeco-modal-outlet"]
+	time.Sleep(2 * time.Second)
 
-	// Find connect button
-	connectBtn, err := c.findConnectButton(page)
+	modal, err := c.waitForConnectionModal(page)
 	if err != nil {
-		return fmt.Errorf("failed to find connect button: %w", err)
+		return fmt.Errorf("connection modal did not appear: %w", err)
 	}
-
-	// Click connect button
-	c.engine.SimpleRandomDelay(ctx, 500, 1000)
-	if err := connectBtn.Click("left", 1); err != nil {
-		return fmt.Errorf("failed to click connect button: %w", err)
-	}
-
-	// Wait for modal
-	time.Sleep(1 * time.Second)
 
 	// Add note if provided
 	if note != "" {
-		if err := c.addNote(ctx, page, note); err != nil {
-			// Continue even if note fails
-			fmt.Printf("Warning: failed to add note: %v\n", err)
+		if err := c.addNote(ctx, page, modal, note); err != nil {
+			// Log warning but continue - we can still send without note
+			fmt.Printf("Warning: failed to add note: %v, continuing without note\n", err)
+		}
+	} else {
+		// Click "Send without a note" button
+		if err := c.clickSendWithoutNote(page, modal); err != nil {
+			return fmt.Errorf("failed to send request: %w", err)
 		}
 	}
 
-	// Click send button
-	if err := c.clickSendButton(page); err != nil {
-		return fmt.Errorf("failed to send request: %w", err)
-	}
+	// Wait for confirmation
+	time.Sleep(1 * time.Second)
 
-	// Record the request (no-op since TryAcquire already records it)
-	// c.limiter.RecordSend()
-
+	// Record the request
 	request := storage.ConnectionRequest{
-		ProfileID:   profileID,
+		ProfileID:   vanityName,
 		Status:      "pending",
 		HasNote:     note != "",
 		NoteContent: note,
@@ -109,48 +110,68 @@ func (c *Connector) SendConnectionRequest(page *rod.Page, profile storage.Profil
 	return nil
 }
 
-// findConnectButton finds the connect button on a profile page.
-func (c *Connector) findConnectButton(page *rod.Page) (*rod.Element, error) {
-	// Try different selectors
+// extractVanityName extracts the vanity name from a LinkedIn profile URL.
+// URL format: https://www.linkedin.com/in/{vanity-name}/...
+func (c *Connector) extractVanityName(url string) string {
+	if url == "" {
+		return ""
+	}
+	// Remove trailing slashes and query params
+	url = strings.Split(url, "?")[0]
+	url = strings.TrimSuffix(url, "/")
+
+	// Extract /in/{name} part
+	if idx := strings.Index(url, "/in/"); idx != -1 {
+		remaining := url[idx+4:] // after "/in/"
+		// Get just the vanity name (before any additional path)
+		parts := strings.Split(remaining, "/")
+		if len(parts) > 0 && parts[0] != "" {
+			return parts[0]
+		}
+	}
+	return ""
+}
+
+// waitForConnectionModal waits for the connection modal to appear.
+func (c *Connector) waitForConnectionModal(page *rod.Page) (*rod.Element, error) {
+	// Per DOM docs: Modal selectors
 	selectors := []string{
-		"button[aria-label*='Connect']",
-		"button.pvs-profile-actions__action",
+		"div[role='dialog']",
+		"div[id='artdeco-modal-outlet']",
+		".artdeco-modal",
 	}
 
 	for _, sel := range selectors {
-		elem, err := page.Timeout(2 * time.Second).Element(sel)
+		modal, err := page.Timeout(5 * time.Second).Element(sel)
 		if err == nil {
-			text, _ := elem.Text()
-			if text == "Connect" || text == "connect" {
-				return elem, nil
-			}
+			return modal, nil
 		}
 	}
 
-	// Try More button first
-	moreBtn, err := page.Timeout(2 * time.Second).Element("button[aria-label*='More actions']")
-	if err == nil {
-		if err := moreBtn.Click("left", 1); err == nil {
-			time.Sleep(500 * time.Millisecond)
-			// Look for Connect in dropdown
-			connectItem, err := page.Timeout(2 * time.Second).Element("div[aria-label*='Connect']")
-			if err == nil {
-				return connectItem, nil
-			}
-			// Close dropdown by pressing Escape if Connect not found
-			page.Keyboard.Press(input.Escape)
-		}
-	}
-
-	return nil, fmt.Errorf("connect button not found")
+	return nil, fmt.Errorf("connection modal not found")
 }
 
 // addNote adds a personalized note to the connection request.
-func (c *Connector) addNote(ctx context.Context, page *rod.Page, note string) error {
+// Per DOM docs: "Add a note" button and textarea in modal
+func (c *Connector) addNote(ctx context.Context, page *rod.Page, modal *rod.Element, note string) error {
 	// Click "Add a note" button
-	addNoteBtn, err := page.Timeout(2 * time.Second).Element("button[aria-label*='Add a note']")
-	if err != nil {
-		return fmt.Errorf("add note button not found: %w", err)
+	// Per DOM docs: button:has-text("Add a note")
+	addNoteSelectors := []string{
+		"button:has-text('Add a note')",
+		"button[aria-label*='Add a note']",
+	}
+
+	var addNoteBtn *rod.Element
+	var err error
+	for _, sel := range addNoteSelectors {
+		addNoteBtn, err = page.Timeout(3 * time.Second).Element(sel)
+		if err == nil {
+			break
+		}
+	}
+
+	if addNoteBtn == nil {
+		return fmt.Errorf("add note button not found")
 	}
 
 	if err := addNoteBtn.Click("left", 1); err != nil {
@@ -160,15 +181,33 @@ func (c *Connector) addNote(ctx context.Context, page *rod.Page, note string) er
 	time.Sleep(500 * time.Millisecond)
 
 	// Find note textarea
-	textarea, err := page.Element("textarea[name='message']")
-	if err != nil {
-		return fmt.Errorf("note textarea not found: %w", err)
+	// Per DOM docs: textarea[placeholder*="note"] or just textarea in modal
+	textareaSelectors := []string{
+		"textarea[placeholder*='note']",
+		"textarea[name='message']",
+		"textarea",
 	}
 
-	// Focus the textarea
+	var textarea *rod.Element
+	for _, sel := range textareaSelectors {
+		textarea, err = page.Timeout(3 * time.Second).Element(sel)
+		if err == nil {
+			break
+		}
+	}
+
+	if textarea == nil {
+		return fmt.Errorf("note textarea not found")
+	}
+
+	// Clear and type note
 	if err := textarea.Click("left", 1); err != nil {
 		return fmt.Errorf("failed to focus textarea: %w", err)
 	}
+
+	// Clear existing content first
+	textarea.SelectAllText()
+	time.Sleep(100 * time.Millisecond)
 
 	// Type note with human-like behavior
 	c.engine.SimpleRandomDelay(ctx, 300, 600)
@@ -179,12 +218,37 @@ func (c *Connector) addNote(ctx context.Context, page *rod.Page, note string) er
 		}
 	}
 
-	return nil
+	time.Sleep(300 * time.Millisecond)
+
+	// Click Send button after adding note
+	return c.clickSendButton(page)
+}
+
+// clickSendWithoutNote clicks the "Send without a note" button.
+// Per DOM docs: button:has-text("Send without a note")
+func (c *Connector) clickSendWithoutNote(page *rod.Page, modal *rod.Element) error {
+	selectors := []string{
+		"button:has-text('Send without a note')",
+		"button:has-text('Send')",
+		"button[aria-label*='Send']",
+	}
+
+	for _, sel := range selectors {
+		btn, err := page.Timeout(3 * time.Second).Element(sel)
+		if err == nil {
+			ctx := context.Background()
+			c.engine.SimpleRandomDelay(ctx, 500, 1000)
+			return btn.Click("left", 1)
+		}
+	}
+
+	return fmt.Errorf("send button not found")
 }
 
 // clickSendButton clicks the send button.
 func (c *Connector) clickSendButton(page *rod.Page) error {
 	selectors := []string{
+		"button:has-text('Send')",
 		"button[aria-label*='Send']",
 	}
 
