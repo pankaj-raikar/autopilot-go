@@ -1,28 +1,54 @@
+<div align="center">
+
+<img src="assets/logo.png" alt="logo" width="120" />
+
 # LinkedIn Autopilot
 
-A Go-based LinkedIn automation tool with advanced anti-detection techniques.
+**Advanced LinkedIn Automation Tool with Enterprise-Grade Anti-Detection**
 
-## Features
+[![Go Report Card](https://goreportcard.com/badge/github.com/pankajraikar/autopilot)](https://goreportcard.com/report/github.com/pankajraikar/autopilot)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-- **8+ Anti-Detection Techniques**:
+![Go](https://img.shields.io/badge/go-%2300ADD8.svg?style=for-the-badge&logo=go&logoColor=white)
+![SQLite](https://img.shields.io/badge/sqlite-%2307405e.svg?style=for-the-badge&logo=sqlite&logoColor=white)
+![Rod](https://img.shields.io/badge/Rod-Browser_Automation-purple?style=for-the-badge)
 
-  - Bézier curve mouse movements
-  - Realistic typing simulation with variable speed
-  - Gaussian-distributed timing delays
-  - Human-like scrolling patterns
-  - Browser fingerprint masking
-  - Natural hover patterns
-  - Business hours scheduling
-  - Rate limiting
+<br/>
 
-- **Core Functionality**:
-  - Profile search and parsing
-  - Connection request automation
-  - Message sending with templates
-  - Session persistence
-  - Checkpoint detection
+[Features](#features) • [Installation & Configuration](#installation) • [Usage](#usage) • [Architecture](#architecture) • [Safety](#safety)
 
-## Installation
+</div>
+
+---
+
+## 📖 Overview
+
+**LinkedIn Autopilot** is a sophisticated automation tool built with **Go** and **Rod**, designed to perform LinkedIn actions while mimicking human behavior to avoid detection. It leverages advanced techniques like Bézier curve mouse movements, Gaussian-distributed delays, and browser fingerprint masking to ensure safe and reliable operation.
+
+## <a id="features"></a>✨ Features
+
+### 🛡️ Advanced Anti-Detection
+
+- **Bézier Curve Mouse**: Simulates natural human mouse paths.
+- **Realistic Typing**: Variable speeds with typos/corrections.
+- **Gaussian Timing**: Natural delay distribution.
+- **Human-like Scrolling**: Variable speeds and pauses.
+- **Fingerprint Masking**: Removes WebDriver traces.
+- **Natural Hover**: Realistic element inspection.
+
+### 🚀 Core Capabilities
+
+- **Smart Search**: Automated profile search & parsing.
+- **Auto-Connect**: Personalized connection requests.
+- **Messaging System**: Template-based with history.
+- **Session Management**: Persistent sessions.
+- **Checkpoint Detection**: Auto-stop on challenges.
+- **Business Hours**: Operates only during working hours.
+
+## <a id="installation"></a>🛠️ Installation & Configuration
+
+<details>
+<summary><b>1. Installation</b></summary>
 
 ```bash
 # Clone the repository
@@ -36,280 +62,240 @@ go mod tidy
 go build -o autopilot ./cmd/autopilot
 ```
 
-## Configuration
+</details>
 
-1. Copy the sample config:
+<details>
+<summary><b>2. Configuration</b></summary>
 
-```bash
-cp config.yaml.example config.yaml
-```
+1. **Initialize Config**:
 
-2. Set your LinkedIn credentials as environment variables:
+   ```bash
+   cp config.yaml.example config.yaml
+   ```
 
-```bash
-export LINKEDIN_EMAIL="<your-linkedin-email>"
-export LINKEDIN_PASSWORD="<your-linkedin-password>"
-```
+2. **Set Credentials** (Choose one):
 
-Or add them to a `.env` file:
+   **Option A: Environment Variables**
 
-```
-LINKEDIN_EMAIL=<your-linkedin-email>
-LINKEDIN_PASSWORD=<your-linkedin-password>
-```
+   ```bash
+   export LINKEDIN_EMAIL="your-email@example.com"
+   export LINKEDIN_PASSWORD="your-secure-password"
+   ```
 
-⚠️ **IMPORTANT - Protect Your Credentials**:
+   **Option B: .env File**
 
-- **NEVER commit real credentials** to version control (Git, GitHub, etc.)
-- Add `.env` to your `.gitignore` immediately:
-  ```bash
-  echo ".env" >> .gitignore
-  git rm --cached .env  # Remove if already committed
-  ```
-- Use environment variables from your shell, secrets manager, or CI/CD platform instead
-- Create a `.env.example` file with placeholder values for documentation:
-  ```
-  LINKEDIN_EMAIL=<your-linkedin-email>
-  LINKEDIN_PASSWORD=<your-linkedin-password>
-  ```
-- Keep `.env.example` in version control to show the required format
-- Use a secrets manager (e.g., 1Password, LastPass, HashiCorp Vault) for production environments
+   ```env
+   LINKEDIN_EMAIL=your-email@example.com
+   LINKEDIN_PASSWORD=your-secure-password
+   ```
 
-## Usage
+   </details>
 
-### Search for profiles
+## <a id="usage"></a>🚀 Usage Guide
+
+### Command Line Interface
+
+The tool uses a simple command-line interface with flags:
 
 ```bash
-./autopilot -cmd search -keywords "software engineer" -max 20
+./autopilot [flags]
 ```
 
-### Send connection requests
+**Common Flags:**
+
+- `-cmd`: Command to run (`search`, `connect`, `message`)
+- `-keywords`: Search keywords for profile search
+- `-max`: Maximum number of results to process
+- `-config`: Path to config file (default: `config.yaml`)
+- `-headless`: Run in headless mode
+- `-debug`: Enable debug logging
+
+### Available Commands
+
+#### 1. 🔍 Profile Search (`search`)
+
+Search for LinkedIn profiles based on keywords, location, company, etc.
+
+**Basic Search:**
 
 ```bash
+./autopilot -cmd search -keywords "software engineer" -max 10
+```
+
+**Advanced Search Examples:**
+
+```bash
+# Search with location filter
+./autopilot -cmd search -keywords "data scientist" -max 20
+
+# Search for specific company
+./autopilot -cmd search -keywords "product manager" -max 15
+
+# Run in headless mode with debug logging
+./autopilot -cmd search -keywords "marketing manager" -max 5 -headless -debug
+```
+
+#### 2. 🤝 Connection Requests (`connect`)
+
+Send connection requests to profiles in your database.
+
+**Basic Usage:**
+
+```bash
+./autopilot -cmd connect -max 5
+```
+
+**Advanced Usage:**
+
+```bash
+# Send connections with custom limits
 ./autopilot -cmd connect -max 10
+
+# Run in headless mode
+./autopilot -cmd connect -max 3 -headless
 ```
 
-### Send messages
+#### 3. 💬 Messaging (`message`)
+
+Send messages to your connections.
+
+**Basic Usage:**
 
 ```bash
 ./autopilot -cmd message
 ```
 
-### Run in headless mode
+### Workflow Examples
+
+#### Complete Automation Workflow
+
+1. **Search for profiles:**
+
+   ```bash
+   ./autopilot -cmd search -keywords "software engineer san francisco" -max 50
+   ```
+
+2. **Send connection requests:**
+
+   ```bash
+   ./autopilot -cmd connect -max 10
+   ```
+
+3. **Send follow-up messages (after connections are accepted):**
+   ```bash
+   ./autopilot -cmd message
+   ```
+
+#### Daily Automation Script
+
+Create a script for daily automation:
 
 ```bash
-./autopilot -headless -cmd search -keywords "developer"
+#!/bin/bash
+# daily-automation.sh
+
+echo "Starting LinkedIn automation..."
+
+# Search for new profiles
+./autopilot -cmd search -keywords "product manager" -max 20
+
+# Send connection requests (respecting daily limits)
+./autopilot -cmd connect -max 5
+
+# Send follow-up messages
+./autopilot -cmd message
+
+echo "Automation complete!"
 ```
 
-### Enable debug logging
+Make it executable and schedule with cron:
 
 ```bash
-./autopilot -debug -cmd search -keywords "engineer"
+chmod +x daily-automation.sh
+# Add to crontab for daily execution at 10 AM
+# crontab -e
+# 0 10 * * * /path/to/autopilot/daily-automation.sh
 ```
 
-## Workflow Diagram
+## <a id="architecture"></a>🏗️ Architecture
 
 ```mermaid
 graph LR
-    A["🖥️ CLI Input<br/>cmd/keywords/max<br/>headless flags"]
-    B["⚙️ Config Loader<br/>YAML + Env Vars<br/>Secrets Management"]
-    C["🔒 Rate Limiter<br/>Business Hours<br/>Action Throttling"]
-    D["🌐 Rod Browser<br/>Session Restore<br/>Chrome Control"]
-    E["🛡️ Stealth Module<br/>Mouse/Typing<br/>Scroll/Hover/Timing"]
-    F{{"🎯 Command Router<br/>search | connect<br/>| message"}}
-    G["🔍 Search<br/>Apply Filters<br/>Parse Profiles"]
-    H["🤝 Connect<br/>Send Requests<br/>Add Notes"]
-    I["💬 Message<br/>Send Templates<br/>Track History"]
-    J[["💾 Storage Layer<br/>SQLite DB<br/>Session JSON"]]
-    K["☑️ LinkedIn UI<br/>Automation"]
+    A[CLI Input] --> B[Config & Auth]
+    B --> C[Rate Limiter]
+    C --> D[Rod Browser]
+    D --> E[Stealth Layer]
+    E --> F{Command Router}
 
-    A --> B --> C --> D --> E --> F
-    F --> G
-    F --> H
-    F --> I
-    G --> J
+    F --> G[Search]
+    F --> H[Connect]
+    F --> I[Message]
+
+    G --> J[(Storage)]
     H --> J
     I --> J
-    F -.-> K
 
-    style A fill:#e1f5ff
-    style B fill:#f3e5f5
-    style C fill:#fff3e0
-    style D fill:#e8f5e9
-    style E fill:#fce4ec
-    style F fill:#fff9c4
-    style G fill:#e0f2f1
-    style H fill:#f1f8e9
-    style I fill:#ede7f6
-    style J fill:#ffecb3
-    style K fill:#c8e6c9
+    style A fill:#2d3748,stroke:#63b3ed,stroke-width:2px
+    style B fill:#4a5568,stroke:#9f7aea,stroke-width:2px
+    style C fill:#553c9a,stroke:#ed8936,stroke-width:2px
+    style D fill:#2f855a,stroke:#48bb78,stroke-width:2px
+    style E fill:#742a2a,stroke:#fc8181,stroke-width:2px
+    style F fill:#744210,stroke:#f6ad55,stroke-width:2px
+    style J fill:#2c5282,stroke:#4299e1,stroke-width:2px
 ```
 
-**Workflow Summary:**
-
-1. **CLI Input** → Parse command flags and parameters
-2. **Config Loading** → Read YAML config and load environment credentials
-3. **Rate Limiter** → Check business hours, action limits, enforce delays
-4. **Rod Browser** → Initialize Chromium session, restore or create new session
-5. **Stealth Layer** → Apply all anti-detection techniques (mouse, typing, scroll, hover patterns, Gaussian delays)
-6. **Command Router** → Direct to search, connect, or messaging path
-7. **Feature Execution** → Execute specific operation with LinkedIn automation
-8. **Storage** → Persist profiles, connections, messages to SQLite and session data
-9. **Output** → Return results and update tracking status
-
-## Command Line Options
-
-| Option      | Description                       | Default       |
-| ----------- | --------------------------------- | ------------- |
-| `-config`   | Path to config file               | `config.yaml` |
-| `-cmd`      | Command: search, connect, message | `search`      |
-| `-keywords` | Search keywords                   | (empty)       |
-| `-max`      | Maximum results to process        | `10`          |
-| `-headless` | Run in headless mode              | `false`       |
-| `-debug`    | Enable debug logging              | `false`       |
-
-## Project Structure
+## 📂 Project Structure
 
 ```
 autopilot/
-├── cmd/autopilot/          # CLI entry point
-├── config/                 # Configuration management
-├── internal/
-│   ├── auth/              # LinkedIn authentication
-│   ├── browser/           # Browser automation
-│   ├── connection/        # Connection requests
-│   ├── messaging/         # Messaging functionality
-│   ├── search/            # Profile search
-│   ├── stealth/           # Anti-detection techniques
-│   └── storage/           # SQLite persistence
-├── pkg/logger/            # Structured logging
-├── config.yaml            # Configuration file
-└── README.md
+├── cmd/        # Entry points
+├── config/     # Configuration
+├── internal/   # Private application code
+│   ├── auth/       # Authentication
+│   ├── browser/    # Rod wrapper
+│   ├── connection/ # Connect logic
+│   ├── messaging/  # Messaging logic
+│   ├── search/     # Search logic
+│   ├── stealth/    # Anti-detection
+│   └── storage/    # Database
+└── pkg/        # Library code
 ```
 
-## Anti-Detection Techniques
+## <a id="safety"></a>⚠️ Safety & Best Practices
 
-### 1. Bézier Curve Mouse Movement
+<table>
+<tr>
+<th>⛔ Risks</th>
+<th>✅ Best Practices</th>
+</tr>
+<tr>
+<td>
+Automating LinkedIn violates ToS.<br>
+High risk of account restriction.<br>
+<b>Use at your own risk.</b>
+</td>
+<td>
+<ul>
+<li>Limit to <b>50 actions/day</b></li>
+<li>Run during <b>Business Hours</b> (9-5)</li>
+<li>Use <b>Secondary Accounts</b> only</li>
+<li>Monitor for <b>Checkpoints</b></li>
+</ul>
+</td>
+</tr>
+</table>
 
-Simulates natural mouse movement using cubic Bézier curves with random control points.
+## 📚 Documentation
 
-### 2. Natural Hover Patterns
+- [Real Account Integration](docs/demo-code/real-account-context-integration.md)
+- [Project Setup](docs/demo-code/project-setup.md)
+- [Configuration Guide](docs/demo-code/configuration-selectors.md)
+- [Browser Management](docs/demo-code/browser-management.md)
+- [Core Functions](docs/demo-code/core-linkedin-functions.md)
+- [Messaging Deep Dive](docs/demo-code/messaging-deep-dive.md)
 
-Hovering over elements before interaction is a key indicator of human behavior. This technique simulates realistic hover patterns with varying durations and positions.
+---
 
-**Why it reduces detection**:
-
-- Real users hover before clicking; automations typically don't
-- Varied hover durations and offsets create unpredictable patterns
-- Non-linear paths and gradual approaches mimic human indecision
-
-**Implementation details**:
-
-- Randomized hover offsets around element center: ±10–50px
-- Variable hover durations: 200–1000ms
-- Easing functions for smooth approach paths (ease-in-out patterns)
-- Random micro-movements while hovering to simulate fidgeting
-- Edge-case handling: skip hover if element is too small or off-screen
-
-**Typical parameter values**:
-
-```yaml
-HoverOffsetRange: 25 # Max pixel offset from element center
-HoverDurationMin: 200 # Minimum hover time (ms)
-HoverDurationMax: 1000 # Maximum hover time (ms)
-FidgetProbability: 0.3 # 30% chance of micro-movements during hover
-```
-
-### 3. Realistic Typing
-
-- Variable typing speed (80-150ms per character)
-- Occasional typos with backspace correction
-- Human-like key press patterns
-
-### 4. Gaussian Timing
-
-Delays follow a Gaussian distribution for more natural timing patterns.
-
-### 5. Human-like Scrolling
-
-- Variable scroll speeds
-- Pauses during scrolling
-- Smooth scroll simulation
-
-### 6. Browser Fingerprint Masking
-
-- Removes webdriver detection
-- Modifies navigator properties
-- Randomizes canvas fingerprint
-
-### 7. Business Hours Scheduling
-
-Only operates during configured business hours to avoid suspicion.
-
-### 8. Rate Limiting
-
-- Hourly and daily limits
-- Automatic waiting when limits reached
-- Configurable thresholds
-
-## Safety Considerations
-
-⚠️ **CRITICAL WARNING**: Automating LinkedIn **violates their Terms of Service** and carries **severe legal and account consequences**:
-
-- **Account Risk**: LinkedIn actively detects and permanently bans automated accounts. Bans are difficult to appeal and may affect your professional reputation.
-- **Legal Risk**: Unauthorized automation may violate the Computer Fraud and Abuse Act (CFAA), LinkedIn's Terms of Service, and local data protection laws (GDPR, CCPA, etc.).
-- **Liability**: You are solely responsible for legal consequences, including potential lawsuits from LinkedIn or affected users.
-
-### Mandatory Safety Requirements
-
-**Only use this tool on test or secondary accounts that you can afford to lose.** Never automate your primary LinkedIn account.
-
-**Implement Automated Safeguards**:
-
-- Detect checkpoint/verification/CAPTCHA challenges immediately and **automatically stop all automation**
-- Stop automation on first sign of suspicious activity detection (rate limiting, IP blocks, unusual login alerts)
-- Implement automated account monitoring and disable automation proactively
-- Never ignore or attempt to bypass LinkedIn's security challenges
-
-**Rate Limiting and Scheduling**:
-
-- Use **very conservative rate limits**: ≤10 actions/hour, ≤50 actions/day
-- **Enforce business-hours-only operation**: 9 AM–5 PM in the account's timezone
-- Add random delays of 2–5 minutes between actions
-- Never run for extended periods (max 2–4 hours per day)
-
-**Monitoring and Compliance**:
-
-- Monitor account activity and security alerts in real-time
-- Immediately pause automation upon any unexpected behavior
-- Review [LinkedIn's Official Automation Policy](https://www.linkedin.com/legal/professional-community-policies) and [Terms of Service](https://www.linkedin.com/legal/user-agreement) before any use
-- Use official LinkedIn APIs where available instead of browser automation
-
-**Your Responsibility**: By using this tool, you acknowledge that:
-
-1. You understand the risks and legal consequences
-2. You will use it only on disposable test accounts
-3. You accept full liability for any account bans, legal action, or damages
-
-## Documentation
-
-Detailed guides and implementation details for the LinkedIn automation framework:
-
-### Go + Rod Package Guide
-
-- [Real Account Context & Integration](docs/demo-code/real-account-context-integration.md) - Integration details for Pankaj Raikar's account.
-- [Project Setup & Initialization](docs/demo-code/project-setup.md) - Initializing the Go project and structure.
-- [Configuration & Selectors](docs/demo-code/configuration-selectors.md) - Environment variables and CSS/XPath selectors.
-- [Browser & Session Management](docs/demo-code/browser-management.md) - Handling browser instances and LinkedIn authentication.
-- [Core LinkedIn Functions](docs/demo-code/core-linkedin-functions.md) - Search, Connect, Messaging, and Profile extraction logic.
-- [Complete Utilities](docs/demo-code/complete-utilities.md) - Retry logic, logging, rate limiting, and wait helpers.
-- [Models & Data Types](docs/demo-code/models-data-types.md) - Struct definitions for the automation framework.
-- [Main Application](docs/demo-code/main-application.md) - The complete `main.go` implementation.
-
-### SaaS Deep Dive
-
-- [LinkedIn Messaging Deep Dive](docs/demo-code/messaging-deep-dive.md) - Advanced DOM analysis and messaging service for SaaS.
-
-## License
-
-MIT License
+<div align="center">
+  <sub>Built with ❤️ by <a href="https://github.com/pankajraikar">Pankaj Raikar</a></sub>
+</div>

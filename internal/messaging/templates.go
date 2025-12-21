@@ -48,6 +48,8 @@ Cheers`)
 
 // AddTemplate adds a new template.
 func (t *TemplateManager) AddTemplate(name, content string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.templates[name] = content
 }
 

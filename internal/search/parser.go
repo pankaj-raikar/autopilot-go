@@ -88,7 +88,7 @@ func (p *Parser) parseResultItem(item *rod.Element) (storage.Profile, error) {
 	if err != nil || href == nil || *href == "" {
 		// Try to find profile link within the item
 		if link, linkErr := item.Element("a[href*='/in/']"); linkErr == nil {
-			href, err = link.Attribute("href")
+			href, _ = link.Attribute("href")
 		}
 	}
 
