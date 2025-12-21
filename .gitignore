@@ -1,5 +1,5 @@
 # Binaries
-autopilot
+/autopilot
 *.exe
 *.exe~
 *.dll
@@ -52,3 +52,7 @@ temp/
 
 #Docs
 docs
+bin/autopilot
+
+# Ensure cmd/autopilot/main.go is tracked despite above rules
+!cmd/autopilot/main.go
