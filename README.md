@@ -107,6 +107,56 @@ LINKEDIN_PASSWORD=<your-linkedin-password>
 ./autopilot -debug -cmd search -keywords "engineer"
 ```
 
+## Workflow Diagram
+
+```mermaid
+graph LR
+    A["🖥️ CLI Input<br/>cmd/keywords/max<br/>headless flags"]
+    B["⚙️ Config Loader<br/>YAML + Env Vars<br/>Secrets Management"]
+    C["🔒 Rate Limiter<br/>Business Hours<br/>Action Throttling"]
+    D["🌐 Rod Browser<br/>Session Restore<br/>Chrome Control"]
+    E["🛡️ Stealth Module<br/>Mouse/Typing<br/>Scroll/Hover/Timing"]
+    F{{"🎯 Command Router<br/>search | connect<br/>| message"}}
+    G["🔍 Search<br/>Apply Filters<br/>Parse Profiles"]
+    H["🤝 Connect<br/>Send Requests<br/>Add Notes"]
+    I["💬 Message<br/>Send Templates<br/>Track History"]
+    J[["💾 Storage Layer<br/>SQLite DB<br/>Session JSON"]]
+    K["☑️ LinkedIn UI<br/>Automation"]
+
+    A --> B --> C --> D --> E --> F
+    F --> G
+    F --> H
+    F --> I
+    G --> J
+    H --> J
+    I --> J
+    F -.-> K
+
+    style A fill:#e1f5ff
+    style B fill:#f3e5f5
+    style C fill:#fff3e0
+    style D fill:#e8f5e9
+    style E fill:#fce4ec
+    style F fill:#fff9c4
+    style G fill:#e0f2f1
+    style H fill:#f1f8e9
+    style I fill:#ede7f6
+    style J fill:#ffecb3
+    style K fill:#c8e6c9
+```
+
+**Workflow Summary:**
+
+1. **CLI Input** → Parse command flags and parameters
+2. **Config Loading** → Read YAML config and load environment credentials
+3. **Rate Limiter** → Check business hours, action limits, enforce delays
+4. **Rod Browser** → Initialize Chromium session, restore or create new session
+5. **Stealth Layer** → Apply all anti-detection techniques (mouse, typing, scroll, hover patterns, Gaussian delays)
+6. **Command Router** → Direct to search, connect, or messaging path
+7. **Feature Execution** → Execute specific operation with LinkedIn automation
+8. **Storage** → Persist profiles, connections, messages to SQLite and session data
+9. **Output** → Return results and update tracking status
+
 ## Command Line Options
 
 | Option      | Description                       | Default       |

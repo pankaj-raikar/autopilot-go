@@ -13,6 +13,7 @@ A sophisticated Go-based LinkedIn automation tool with advanced anti-detection t
 - [Advanced Features](#-advanced-features)
 - [Anti-Detection Techniques](#-anti-detection-techniques)
 - [Troubleshooting](#-troubleshooting)
+- [Workflow Diagram](#-workflow-diagram)
 - [Architecture](#-architecture)
 - [Contributing](#-contributing)
 
@@ -554,6 +555,69 @@ Check logs for detailed error information:
 - Default log level: `info`
 - Debug mode: `debug`
 - Logs include timestamps, error details, and operation status
+
+---
+
+## 🧭 Workflow Diagram
+
+```mermaid
+graph LR
+    A["🖥️ CLI Input<br/>cmd/keywords/max<br/>headless flags"]
+    B["⚙️ Config Loader<br/>YAML + Env Vars<br/>Secrets Management"]
+    C["🔒 Rate Limiter<br/>Business Hours<br/>Action Throttling"]
+    D["🌐 Rod Browser<br/>Session Restore<br/>Chrome Control"]
+    E["🛡️ Stealth Module<br/>Mouse/Typing<br/>Scroll/Hover/Timing"]
+    F{{"🎯 Command Router<br/>search | connect<br/>| message"}}
+    G["🔍 Search<br/>Apply Filters<br/>Parse Profiles"]
+    H["🤝 Connect<br/>Send Requests<br/>Add Notes"]
+    I["💬 Message<br/>Send Templates<br/>Track History"]
+    J[["💾 Storage Layer<br/>SQLite DB<br/>Session JSON"]]
+    K["☑️ LinkedIn UI<br/>Automation"]
+
+    A --> B --> C --> D --> E --> F
+    F --> G
+    F --> H
+    F --> I
+    G --> J
+    H --> J
+    I --> J
+    F -.-> K
+
+    style A fill:#e1f5ff
+    style B fill:#f3e5f5
+    style C fill:#fff3e0
+    style D fill:#e8f5e9
+    style E fill:#fce4ec
+    style F fill:#fff9c4
+    style G fill:#e0f2f1
+    style H fill:#f1f8e9
+    style I fill:#ede7f6
+    style J fill:#ffecb3
+    style K fill:#c8e6c9
+```
+
+**Detailed Workflow Steps:**
+
+1. **CLI Input** → Accept command flags (`-cmd`, `-keywords`, `-max`, `-headless`, `-debug`)
+2. **Config Loader** → Read `config.yaml`, load LinkedIn credentials from environment variables
+3. **Rate Limiter** → Enforce business hours (9 AM–5 PM), check daily/weekly action limits, apply intelligent delays
+4. **Rod Browser** → Initialize Chromium browser session, restore persisted session from `data/session.json`, or start fresh
+5. **Stealth Layer** → Apply 8+ anti-detection techniques:
+   - Bézier curve mouse movements
+   - Realistic typing with typos and corrections
+   - Gaussian-distributed action delays
+   - Natural scrolling patterns
+   - Hover before clicking
+   - Browser fingerprint masking
+   - Random break taking
+   - Business hours scheduling
+6. **Command Router** → Route to feature path based on `-cmd` flag:
+   - `search` → Profile discovery and scraping
+   - `connect` → Connection request sending
+   - `message` → Message template sending
+7. **Feature Execution** → Execute specific LinkedIn automation operations
+8. **Storage Layer** → Persist data to SQLite (`profiles`, `connection_requests`, `messages` tables) and restore session for next run
+9. **LinkedIn UI** → Actual browser automation and interaction with LinkedIn website
 
 ---
 
