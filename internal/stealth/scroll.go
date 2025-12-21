@@ -36,6 +36,9 @@ func (s *ScrollSimulator) Scroll(ctx context.Context, page *rod.Page, amount flo
 		scrollSpeed = 5.0
 	}
 
+	if amount == 0 {
+		return nil
+	}
 	// Base step size adjusted by scroll speed
 	baseStepSize := 50.0 / scrollSpeed
 	steps := int(amount / baseStepSize)
@@ -71,11 +74,17 @@ func (s *ScrollSimulator) Scroll(ctx context.Context, page *rod.Page, amount flo
 		// Variable scroll amount per step with jitter
 		jitterPercent := (float64(rand.Intn(60)) - 30.0) / 100.0 // -0.3 to +0.3
 		stepAmount := baseStepSize * (1.0 + jitterPercent) * direction
-		page.Mouse.MustScroll(0, stepAmount)
+		if err := page.Mouse.Scroll(0.0, stepAmount, 0); err != nil {
+			return err
+		}
 
 		// Variable delay between scroll steps
 		delay := time.Duration(minDelayMs+rand.Intn(maxDelayMs-minDelayMs)) * time.Millisecond
-		time.Sleep(delay)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(delay):
+		}
 	}
 
 	return nil
@@ -83,5 +92,15 @@ func (s *ScrollSimulator) Scroll(ctx context.Context, page *rod.Page, amount flo
 
 // ScrollToElement scrolls to bring an element into view.
 func (s *ScrollSimulator) ScrollToElement(ctx context.Context, page *rod.Page, el *rod.Element) error {
-	return el.ScrollIntoView()
+	done := make(chan error, 1)
+	go func() {
+		done <- el.ScrollIntoView()
+	}()
+	
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case err := <-done:
+		return err
+	}
 }

@@ -3,7 +3,7 @@ package stealth
 
 import (
 	"context"
-	"math/rand"
+	"math/rand/v2"
 	"time"
 
 	"github.com/go-rod/rod"
@@ -24,6 +24,9 @@ type Engine struct {
 
 // NewEngine creates a new stealth engine.
 func NewEngine(cfg *config.StealthConfig, log *logger.Logger) *Engine {
+	if cfg == nil || log == nil {
+		panic("stealth: cfg and log must not be nil")
+	}
 	return &Engine{
 		config:   cfg,
 		log:      log,
@@ -50,31 +53,19 @@ func NewDefaultEngine() *Engine {
 	return NewEngine(cfg, log)
 }
 
-// ApplyFingerprint applies browser fingerprint masking.
+// ApplyFingerprint applies browser fingerprint masking using the improved injection method.
+// This delegates to the standalone ApplyFingerprint function which executes the script
+// in the page context. For best results, call this immediately after page creation
+// and before any page navigation or script execution occurs.
 func (e *Engine) ApplyFingerprint(ctx context.Context, page *rod.Page) error {
-	script := `
-		(function() {
-			Object.defineProperty(navigator, 'webdriver', {
-				get: function() { return undefined; }
-			});
-			
-			Object.defineProperty(navigator, 'plugins', {
-				get: function() {
-					return {
-						0: { name: 'Chrome PDF Plugin', filename: 'internal-pdf-viewer', description: 'Portable Document Format' },
-						1: { name: 'Chrome PDF Viewer', filename: 'mhjfbmdgcfjbbpaeojofohoefgiehjai', description: '' },
-						length: 2
-					};
-				}
-			});
-			
-			Object.defineProperty(navigator, 'languages', {
-				get: function() { return ['en-US', 'en']; }
-			});
-		})();
-	`
-	_, err := page.Eval(script)
-	return err
+	err := ApplyFingerprint(page)
+	if err != nil {
+		e.log.Error("failed to apply fingerprint", logger.Err(err))
+		return err
+	}
+
+	e.log.Debug("fingerprint masking applied successfully")
+	return nil
 }
 
 // MoveMouse moves mouse with Bézier curve.
@@ -115,7 +106,7 @@ func (e *Engine) PageLoadDelay(ctx context.Context) error {
 
 // ConnectionRequestDelay delay after connection request.
 func (e *Engine) ConnectionRequestDelay(ctx context.Context) error {
-	delay := time.Duration(30+rand.Intn(60)) * time.Second
+	delay := time.Duration(30+rand.IntN(60)) * time.Second
 	return sleep(ctx, delay)
 }
 
@@ -171,7 +162,7 @@ func (e *Engine) SimpleRandomDelay(ctx context.Context, minMs, maxMs int) error 
 	if maxMs <= minMs {
 		maxMs = minMs + 1
 	}
-	delay := time.Duration(minMs+rand.Intn(maxMs-minMs)) * time.Millisecond
+	delay := time.Duration(minMs+rand.IntN(maxMs-minMs)) * time.Millisecond
 	return sleep(ctx, delay)
 }
 

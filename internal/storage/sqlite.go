@@ -86,13 +86,21 @@ func (s *SQLiteStorage) Close() error {
 func (s *SQLiteStorage) SaveProfile(p *Profile) error {
 	query := `INSERT INTO profiles (url, linkedin_id, name, headline, company, location, connection_sent, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(url) DO UPDATE SET name=excluded.name, headline=excluded.headline, company=excluded.company, location=excluded.location`
+		ON CONFLICT(url) DO UPDATE SET 
+			linkedin_id=excluded.linkedin_id,
+			name=excluded.name, 
+			headline=excluded.headline, 
+			company=excluded.company, 
+			location=excluded.location`
 	result, err := s.db.Exec(query, p.URL, p.LinkedInID, p.Name, p.Headline, p.Company, p.Location, p.ConnectionSent, time.Now())
 	if err != nil {
 		return err
 	}
 	if p.ID == 0 {
-		id, _ := result.LastInsertId()
+		id, err := result.LastInsertId()
+		if err != nil {
+			return fmt.Errorf("getting last insert Id: %w", err)
+		}
 		p.ID = id
 	}
 	return nil
@@ -112,7 +120,10 @@ func (s *SQLiteStorage) GetProfile(id int64) (*Profile, error) {
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
-	return p, err
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
 }
 
 // ProfileExists checks if a profile exists.
@@ -136,6 +147,7 @@ func (s *SQLiteStorage) GetPendingProfiles(limit int) ([]*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	var profiles []*Profile
 	for rows.Next() {
 		p := &Profile{}
@@ -177,7 +189,7 @@ func (s *SQLiteStorage) GetWeeklyConnectionCount() (int, error) {
 }
 
 // SaveMessage saves a message.
-// SaveMessage saves a message.
+
 func (s *SQLiteStorage) SaveMessage(m *Message) error {
 	result, err := s.db.Exec("INSERT INTO messages (profile_id, content, is_inbound, sent_at, created_at) VALUES (?, ?, ?, ?, ?)",
 		m.ProfileID, m.Content, m.IsInbound, m.SentAt, time.Now())
@@ -211,6 +223,9 @@ func (s *SQLiteStorage) GetProfiles(limit int) ([]Profile, error) {
 			return nil, err
 		}
 		profiles = append(profiles, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return profiles, nil
 }
@@ -253,19 +268,15 @@ func (s *SQLiteStorage) GetConnectionRequestsByStatus(status string) ([]Connecti
 		}
 		requests = append(requests, r)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return requests, nil
 }
 
 // CreateMessage creates a message.
 func (s *SQLiteStorage) CreateMessage(m *Message) error {
-	result, err := s.db.Exec("INSERT INTO messages (profile_id, content, is_inbound, sent_at, created_at) VALUES (?, ?, ?, ?, ?)",
-		m.ProfileID, m.Content, m.IsInbound, m.SentAt, time.Now())
-	if err != nil {
-		return err
-	}
-	id, _ := result.LastInsertId()
-	m.ID = id
-	return nil
+	return s.SaveMessage(m)
 }
 
 // GetMessagesByProfile returns messages for a profile.
@@ -283,6 +294,9 @@ func (s *SQLiteStorage) GetMessagesByProfile(profileID int64) ([]Message, error)
 			return nil, err
 		}
 		messages = append(messages, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return messages, nil
 }
@@ -303,6 +317,9 @@ func (s *SQLiteStorage) GetRecentMessages(limit int) ([]Message, error) {
 		}
 		messages = append(messages, m)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return messages, nil
 }
 
@@ -322,6 +339,9 @@ func (s *SQLiteStorage) GetMessagesByDirection(direction string) ([]Message, err
 			return nil, err
 		}
 		messages = append(messages, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return messages, nil
 }

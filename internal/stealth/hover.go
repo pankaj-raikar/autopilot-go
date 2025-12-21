@@ -3,6 +3,7 @@ package stealth
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/go-rod/rod"
@@ -15,7 +16,7 @@ func Hover(ctx context.Context, page *rod.Page, el *rod.Element, mouse *MouseSim
 		return err
 	}
 	if len(box.Quads) == 0 {
-		return nil
+		return fmt.Errorf("element has no quads (not visible or not rendered)")
 	}
 
 	// Get center of element
@@ -28,8 +29,11 @@ func Hover(ctx context.Context, page *rod.Page, el *rod.Element, mouse *MouseSim
 		return err
 	}
 
-	// Brief pause to simulate reading
-	time.Sleep(200 * time.Millisecond)
+	select {
+	case <-time.After(200 * time.Millisecond):
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-rod/rod"
@@ -43,7 +44,8 @@ func (s *Searcher) Search(page *rod.Page, params SearchParams) error {
 	searchURL := s.buildSearchURL(params)
 
 	// Navigate with human-like delay
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
 	s.engine.SimpleRandomDelay(ctx, 1000, 2000)
 
 	if err := page.Navigate(searchURL); err != nil {
@@ -61,7 +63,7 @@ func (s *Searcher) Search(page *rod.Page, params SearchParams) error {
 	}
 
 	// Scroll to load more results
-	ctx = context.Background()
+
 	s.engine.SimulateScroll(ctx, page)
 
 	return nil
@@ -157,9 +159,8 @@ func (s *Searcher) HasResults(page *rod.Page) bool {
 		".search-results-container a[href*='/in/']",
 		".entity-result",
 	}
-
 	for _, sel := range selectors {
-		if _, err := page.Timeout(3 * time.Second).Elements(sel); err == nil {
+		if els, err := page.Timeout(3 * time.Second).Elements(sel); err == nil && len(els) > 0 {
 			return true
 		}
 	}
@@ -168,19 +169,24 @@ func (s *Searcher) HasResults(page *rod.Page) bool {
 
 // waitForResults waits for any known LinkedIn search results container to appear.
 func waitForResults(page *rod.Page, timeout time.Duration) error {
+	var wg sync.WaitGroup
+
 	// Try to dismiss modals first (non-blocking)
+	wg.Add(2)
 	go func() {
+		defer wg.Done()
 		if modalDismiss, err := page.Timeout(500 * time.Millisecond).Element("button[aria-label='Dismiss']"); err == nil {
-			modalDismiss.Click("left", 1)
+			_ = modalDismiss.Click("left", 1)
 		}
 	}()
 	go func() {
+		defer wg.Done()
 		if gotIt, err := page.Timeout(500 * time.Millisecond).Element("button[aria-label='Got it']"); err == nil {
-			gotIt.Click("left", 1)
+			_ = gotIt.Click("left", 1)
 		}
 	}()
 
-	time.Sleep(1 * time.Second) // Give modals a chance to dismiss
+	wg.Wait() // Wait for modal dismissal attempts to complete
 
 	// Check for login/checkpoint redirect first
 	if _, err := page.Timeout(1 * time.Second).Element("#username"); err == nil {

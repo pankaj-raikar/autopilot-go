@@ -4,6 +4,7 @@ package search
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/go-rod/rod"
@@ -15,6 +16,7 @@ type Paginator struct {
 	engine      *stealth.Engine
 	currentPage int
 	maxPages    int
+	mu          sync.Mutex
 }
 
 // NewPaginator creates a new paginator.
@@ -74,12 +76,10 @@ func (p *Paginator) NextPage(ctx context.Context, page *rod.Page) error {
 	// Wait for new results
 	time.Sleep(3 * time.Second)
 
-	// Simulate human scrolling
-	ctx = context.Background()
 	p.engine.SimulateScroll(ctx, page)
-
+	p.mu.Lock()
 	p.currentPage++
-
+	p.mu.Unlock()
 	return nil
 }
 

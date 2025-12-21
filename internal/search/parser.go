@@ -4,7 +4,6 @@ package search
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/go-rod/rod"
 	"github.com/pankajraikar/autopilot/internal/storage"
@@ -24,7 +23,10 @@ func (p *Parser) ParseResults(page *rod.Page) ([]storage.Profile, error) {
 	var profiles []storage.Profile
 
 	// Wait for results to fully load
-	time.Sleep(2 * time.Second)
+	// time.Sleep(2 * time.Second)
+
+	// Wait for search results container to be visible
+	page.MustElement("ul.reusable-search__entity-result-list").WaitVisible()
 
 	// Updated selectors based on current LinkedIn DOM analysis
 	selectors := []string{
@@ -86,7 +88,7 @@ func (p *Parser) parseResultItem(item *rod.Element) (storage.Profile, error) {
 	if err != nil || href == nil || *href == "" {
 		// Try to find profile link within the item
 		if link, linkErr := item.Element("a[href*='/in/']"); linkErr == nil {
-			href, _ = link.Attribute("href")
+			href, err = link.Attribute("href")
 		}
 	}
 

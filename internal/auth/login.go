@@ -48,7 +48,10 @@ func (l *LoginManager) Login(page *rod.Page, email, password string) error {
 	if err := emailField.Click("left", 1); err != nil {
 		return fmt.Errorf("failed to click email field: %w", err)
 	}
-	l.engine.SimpleRandomDelay(ctx, 500, 1000)
+
+	if err := l.engine.SimpleRandomDelay(ctx, 500, 1000); err != nil {
+		return fmt.Errorf("delay interrupted: %w", err)
+	}
 
 	if err := l.engine.TypeText(ctx, page, email); err != nil {
 		return fmt.Errorf("failed to type email: %w", err)
@@ -86,7 +89,11 @@ func (l *LoginManager) Login(page *rod.Page, email, password string) error {
 		return fmt.Errorf("login timeout: %w", ctx.Err())
 	}
 
-	if !l.IsLoggedIn(page) {
+	loggedIn, err := l.IsLoggedIn(page)
+	if err != nil {
+		return fmt.Errorf("login verification failed: %w", err)
+	}
+	if !loggedIn {
 		return fmt.Errorf("login verification failed: not logged in after submission")
 	}
 
@@ -94,38 +101,38 @@ func (l *LoginManager) Login(page *rod.Page, email, password string) error {
 }
 
 // IsLoggedIn checks if user is currently logged in.
-func (l *LoginManager) IsLoggedIn(page *rod.Page) bool {
+func (l *LoginManager) IsLoggedIn(page *rod.Page) (bool, error) {
 	// Check if we're on LinkedIn domain first
 	info, err := page.Info()
 	if err != nil {
-		return false
+		return false, err
 	}
 	url := info.URL
 	if url == "" || url == "about:blank" {
-		return false
+		return false, nil
 	}
 
 	// Check for multiple possible indicators of being logged in
 	// Try feed identity module (main feed)
 	if _, err := page.Timeout(3 * time.Second).Element(".feed-identity-module"); err == nil {
-		return true
+		return true, nil
 	}
 
 	// Try global nav (appears on all logged-in pages)
 	if _, err := page.Timeout(3 * time.Second).Element(".global-nav"); err == nil {
-		return true
+		return true, nil
 	}
 
 	// Try nav element (another indicator)
 	if _, err := page.Timeout(3 * time.Second).Element("nav.global-nav__nav"); err == nil {
-		return true
+		return true, nil
 	}
 
-	// Check if we can see the user menu
+	// Check if we can see to user menu
 	if _, err := page.Timeout(3 * time.Second).Element("#global-nav-icon"); err == nil {
-		return true
+		return true, nil
 	}
 
 	// If none found, not logged in
-	return false
+	return false, nil
 }

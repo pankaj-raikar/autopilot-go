@@ -19,6 +19,9 @@ type RateLimiter struct {
 
 // NewRateLimiter creates a new rate limiter.
 func NewRateLimiter(hourly, daily int) *RateLimiter {
+	if hourly <= 0 || daily <= 0 {
+		panic("limits must be positive")
+	}
 	now := time.Now()
 	return &RateLimiter{
 		hourlyLimit: hourly,

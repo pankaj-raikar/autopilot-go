@@ -9,18 +9,24 @@ import (
 )
 
 // IsLoggedIn checks if user is logged in to LinkedIn.
-// Returns false on error or if unable to determine login status.
-func IsLoggedIn(page *rod.Page) bool {
-	url, err := page.Info()
+func IsLoggedIn(page *rod.Page) (bool, error) {
+	info, err := page.Info()
 	if err != nil {
-		return false
+		return false, err
 	}
-	// Check for logged-out indicators instead
-	urlStr := strings.ToLower(url.URL)
-	return !strings.Contains(urlStr, "/login") &&
-		!strings.Contains(urlStr, "/signup") &&
-		!strings.Contains(urlStr, "/uas/login") &&
-		strings.Contains(urlStr, "linkedin.com")
+
+	// First check URL
+	urlStr := strings.ToLower(info.URL)
+	if strings.Contains(urlStr, "/login") || strings.Contains(urlStr, "/signup") || strings.Contains(urlStr, "/uas/login") {
+		return false, nil
+	}
+
+	// Verify by checking for logged-in DOM indicators
+	hasNav, _, err := page.Has(".global-nav__me")
+	if err != nil {
+		return false, err
+	}
+	return hasNav, nil
 }
 
 // WaitForNavigation waits for page navigation.

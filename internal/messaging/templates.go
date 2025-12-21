@@ -3,11 +3,14 @@ package messaging
 
 import (
 	"fmt"
+	"sort"
 	"strings"
+	"sync"
 )
 
 // TemplateManager manages message templates.
 type TemplateManager struct {
+	mu        sync.RWMutex
 	templates map[string]string
 }
 
@@ -61,6 +64,13 @@ func (t *TemplateManager) Render(name string, vars map[string]string) (string, e
 		return "", fmt.Errorf("template not found: %s", name)
 	}
 
+	// Find all placeholders in template
+	requiredVars := findPlaceholders(tmpl)
+	for _, required := range requiredVars {
+		if _, ok := vars[required]; !ok {
+			return "", fmt.Errorf("missing required variable: %s", required)
+		}
+	}
 	result := tmpl
 	for key, value := range vars {
 		placeholder := "{{" + key + "}}"
@@ -70,12 +80,27 @@ func (t *TemplateManager) Render(name string, vars map[string]string) (string, e
 	return result, nil
 }
 
+func findPlaceholders(tmpl string) []string {
+	var placeholders []string
+	for i := 0; i < len(tmpl)-1; i++ {
+		if tmpl[i] == '{' && tmpl[i+1] == '{' {
+			end := strings.Index(tmpl[i+2:], "}}")
+			if end != -1 {
+				placeholders = append(placeholders, tmpl[i+2:i+2+end])
+				i += end + 3
+			}
+		}
+	}
+	return placeholders
+}
+
 // ListTemplates returns all template names.
 func (t *TemplateManager) ListTemplates() []string {
 	names := make([]string, 0, len(t.templates))
 	for name := range t.templates {
 		names = append(names, name)
 	}
+	sort.Strings(names)
 	return names
 }
 

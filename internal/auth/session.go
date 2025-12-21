@@ -125,7 +125,7 @@ func (s *SessionManager) SessionExists(name string) bool {
 
 	filePath := filepath.Join(s.sessionDir, name+".json")
 	_, err := os.Stat(filePath)
-	return !errors.Is(err, os.ErrNotExist)
+	return err == nil
 }
 
 // DeleteSession removes a session file.

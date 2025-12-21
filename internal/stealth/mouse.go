@@ -129,5 +129,8 @@ func (m *MouseSimulator) MoveTo(ctx context.Context, page *rod.Page, targetX, ta
 
 // Click clicks at current position.
 func (m *MouseSimulator) Click(page *rod.Page) error {
+	if page == nil || page.Mouse == nil {
+		return nil // or return an error
+	}
 	return page.Mouse.Click(proto.InputMouseButtonLeft, 1)
 }

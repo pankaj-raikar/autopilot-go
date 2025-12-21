@@ -14,6 +14,9 @@ type Tracker struct {
 
 // NewTracker creates a new tracker.
 func NewTracker(store *storage.SQLiteStorage) *Tracker {
+	if store == nil {
+		panic("storage cannot be nil")
+	}
 	return &Tracker{
 		storage: store,
 	}
@@ -96,16 +99,19 @@ type Stats struct {
 }
 
 // IsPendingRequest checks if a profile has a pending request.
-func (t *Tracker) IsPendingRequest(profileID string) bool {
+func (t *Tracker) IsPendingRequest(profileID string) (bool, error) {
 	request, err := t.storage.GetConnectionRequest(profileID)
 	if err != nil {
-		return false
+		return false, err
 	}
-	return request.Status == "pending"
+	return request.Status == "pending", nil
 }
 
 // HasExistingRequest checks if any request exists for a profile.
-func (t *Tracker) HasExistingRequest(profileID string) bool {
+func (t *Tracker) HasExistingRequest(profileID string) (bool, error) {
 	_, err := t.storage.GetConnectionRequest(profileID)
-	return err == nil
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
